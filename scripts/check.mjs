@@ -1,0 +1,367 @@
+import { DatabaseSync } from "node:sqlite";
+import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { rmSync } from "node:fs";
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+const file = join(tmpdir(), randomUUID() + ".sqlite");
+const password = randomUUID();
+const server = spawn(
+  process.execPath,
+  ["node_modules/next/dist/bin/next", "start", "-p", "3134", "-H", "127.0.0.1"],
+  {
+    env: {
+      ...process.env,
+      ADMIN_PASSWORD: password,
+      DEMO: "true",
+      PADEL_DB: file,
+    },
+    stdio: ["ignore", "pipe", "inherit"],
+  },
+);
+try {
+  await new Promise((resolve, reject) => {
+    server.stdout.on("data", (chunk) => {
+      if (/ready/i.test(chunk.toString())) resolve();
+    });
+    server.once("exit", () => reject(Error("Test server exited")));
+  });
+  const browser = await chromium.launch({ channel: "chrome" });
+  try {
+    const page = await browser.newPage({
+      viewport: { width: 1350, height: 960 },
+    });
+    page.setDefaultTimeout(3000);
+    const click = (name) =>
+      page.getByRole("button", { name, exact: true }).click();
+    const fill = (name, value) =>
+      page.locator('dialog [name="' + name + '"]').fill(value);
+    const visible = (text) =>
+      page.getByText(text, { exact: true }).first().waitFor();
+    page.on("pageerror", (e) => console.error(e));
+    await page.goto("http://127.0.0.1:3134");
+    await visible("Me anoto");
+    assert.ok(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.ok(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await click("Me anoto");
+    await fill("name", "Jugador Prueba");
+    await click("Confirmar inscripción");
+    await visible("Ya estoy anotado");
+    await click("Jugador");
+    await click("Crear cuenta");
+    await fill("username", "jugador1");
+    await fill("password", "test-demo-123");
+    await click("Crear cuenta");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    await click("Jugador");
+    await click("Cerrar sesión");
+    await click("Iniciar sesión");
+    await fill("username", "admin");
+    await fill("password", password);
+    await click("Ingresar");
+    await click("Anotar jugador");
+    await fill("name", "Otro Jugador");
+    await click("Confirmar inscripción");
+    await click("Sortear parejas");
+    await click("Volver a sortear");
+    await click("Confirmar nuevo sorteo");
+    await visible("Nuevo sorteo · Sorteo n.º 2");
+    await click("Deshacer sorteo");
+    await click("Confirmar anulación");
+    await visible("Sorteo anulado");
+    await click("Sortear parejas");
+    await visible("Nuevo sorteo · Sorteo n.º 3");
+    const spectator = await browser.newPage();
+    await spectator.goto("http://127.0.0.1:3134");
+    await spectator.getByText("Historial de sorteos (3)").click();
+    await spectator.getByText("Sorteo n.º 2 · Anulado").waitFor();
+    assert.equal(await spectator.locator(".record").count(), 3);
+    assert.equal(await spectator.getByText("Volver a sortear").count(), 0);
+    await spectator.close();
+    await click("Cargar resultados");
+    for (const i of [0, 1])
+      await page.locator('select[name="' + i + '"]').selectOption("1");
+    await click("Guardar resultados");
+    await visible("Turno finalizado");
+    const read = async () =>
+      await (await page.request.get("http://127.0.0.1:3134/api")).json();
+    const before = await read();
+    assert.equal(before.players.filter((p) => p.won === 1).length, 4);
+    await click("Corregir resultados");
+    for (const i of [0, 1])
+      await page.locator('select[name="' + i + '"]').selectOption("0");
+    await click("Guardar resultados");
+    await page.locator("dialog").waitFor({ state: "detached" });
+    const after = await read();
+    assert.ok(
+      after.players.every(
+        (p, i) =>
+          p.lost === before.players[i].won && p.won === before.players[i].lost,
+      ),
+    );
+    await click("Ranking");
+    await visible("100%").catch(() =>
+      page.getByText("100%", { exact: true }).first().waitFor(),
+    );
+    assert.equal(await page.locator("tbody tr").count(), 8);
+    assert.ok(
+      await page.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await click("Turnos");
+    await click("Nuevo turno");
+    await click("Hoy");
+    const date = page.locator("[name=date]");
+    const today = await date.inputValue();
+    await click("Mañana");
+    assert.equal(
+      Date.parse(await date.inputValue()) - Date.parse(today),
+      86400000,
+    );
+    for (const n of [3, 2, 1]) {
+      await page.locator("[name=courts]").selectOption(String(n));
+      await click(n * 2 + 1 + " parejas " + (n * 4 + 2) + " jugadores");
+      await click(n * 2 + " parejas " + n * 4 + " jugadores");
+    }
+    await fill("club", "Test Club");
+    await fill("date", "2039-02-12");
+    await fill("time", "20:00");
+    await click("60 min");
+    await click("Publicar turno");
+    await visible("4 lugares libres");
+    await visible("20:00–21:00 h");
+    await click("Editar duración · 60 min");
+    await click("120 min");
+    await click("Guardar duración");
+    await visible("20:00–22:00 h");
+    const url = page.url();
+    const guest = await browser.newPage();
+    await guest.goto(url);
+    await guest.getByText("Test Club").waitFor();
+    const event = (await read()).events.find((e) => e.club === "Test Club").id;
+    const post = async (data) =>
+      guest.request.post("http://127.0.0.1:3134/api", {
+        data: { event, ...data },
+      });
+    assert.equal((await post({ action: "cancel" })).status(), 400);
+    await post({
+      action: "login",
+      username: "jugador1",
+      password: "test-demo-123",
+    });
+    assert.ok((await post({ action: "join" })).ok());
+    assert.equal((await post({ action: "join" })).status(), 400);
+    assert.ok((await post({ action: "leave" })).ok());
+    const player = after.players.find((p) => p.name === "Otro Jugador").id;
+    const { code } = await (
+      await page.request.post("http://127.0.0.1:3134/api", {
+        data: { action: "invite", player },
+      })
+    ).json();
+    await click("Jugadores");
+    await page.getByRole("button", { name: /Otro Jugador/ }).click();
+    await click("Generar enlace de invitación");
+    const wa = new URL(
+      await page
+        .getByRole("link", { name: "Compartir por WhatsApp" })
+        .getAttribute("href"),
+    );
+    assert.equal(wa.hostname, "wa.me");
+    const invite = wa.searchParams.get("text").split("\n").at(-1);
+    assert.equal(invite, await page.getByLabel("Enlace privado").inputValue());
+    assert.equal((await post({ action: "inspectInvite", code })).ok(), true);
+    assert.equal(
+      (await (await post({ action: "inspectInvite", code })).json()).claimId,
+      null,
+    );
+    const recipient = await browser.newPage({
+      viewport: { width: 375, height: 812 },
+    });
+    await recipient.goto(invite);
+    await recipient
+      .getByRole("heading", { name: "Reclamar este perfil" })
+      .waitFor({ timeout: 5000 });
+    assert.equal(
+      await recipient.locator("dialog strong").innerText(),
+      "Otro Jugador",
+    );
+    assert.equal(new URL(recipient.url()).hash, "");
+    const inviteCode = new URL(invite).hash.split("=")[1];
+    assert.equal(
+      (
+        await post({
+          action: "register",
+          username: "otro",
+          password: "another-demo",
+          code: inviteCode,
+          claimId: "wrong",
+        })
+      ).status(),
+      400,
+    );
+    await recipient.fill("[name=username]", "otro");
+    await recipient.fill("[name=password]", "another-demo");
+    await recipient.getByRole("button", { name: "Activar mi perfil" }).click();
+    await recipient.getByText("Perfil activado").waitFor({ timeout: 5000 });
+    const claimed = await (
+      await recipient.request.get("http://127.0.0.1:3134/api")
+    ).json();
+    assert.equal(claimed.user, player);
+    assert.deepEqual(
+      claimed.players.find((x) => x.id === player),
+      { ...after.players.find((x) => x.id === player), account: true },
+    );
+    await recipient.goto(invite);
+    await recipient
+      .getByText("Invitación no disponible")
+      .waitFor({ timeout: 5000 });
+    assert.equal(
+      (
+        await post({
+          action: "register",
+          username: "otro2",
+          password: "another-demo",
+          code: inviteCode,
+        })
+      ).status(),
+      400,
+    );
+    await click("Cerrar");
+    await click("Turnos");
+    console.log(
+      "WhatsApp invitation, replacement, profile identity, stats and single use verified",
+    );
+    await click("Nuevo turno");
+    await click("Mañana");
+    await fill("club", "Rotation Club");
+    await fill("time", "21:00");
+    await click("3 parejas 6 jugadores");
+    await click("Publicar turno");
+    await visible("6 lugares libres");
+    const rotation = (await read()).events.find(
+      (e) => e.club === "Rotation Club",
+    ).id;
+    const adminPost = (data) =>
+      page.request.post("http://127.0.0.1:3134/api", {
+        data: { event: rotation, ...data },
+      });
+    for (const p of after.players.slice(0, 6))
+      assert.ok((await adminPost({ action: "join", player: p.id })).ok());
+    assert.equal(
+      (
+        await adminPost({ action: "join", player: after.players[6].id })
+      ).status(),
+      400,
+    );
+    await page.reload();
+    await click("Sortear parejas");
+    await visible("En espera");
+    const waiting = await page.locator(".waiting div").innerText();
+    const original = await page.locator(".liveCourt div").allInnerTexts();
+    const drawn = (await read()).events.find((e) => e.id === rotation);
+    await click("Resultado · Cancha 1");
+    await page.locator("input[name=winner]").first().check();
+    await click("Guardar partido");
+    await visible("Partidos jugados (1)");
+    assert.deepEqual(await page.locator(".liveCourt div").allInnerTexts(), [
+      original[0],
+      waiting,
+    ]);
+    assert.equal(await page.locator(".waiting div").innerText(), original[1]);
+    assert.equal(
+      (
+        await adminPost({
+          action: "game",
+          court: 0,
+          winner: 0,
+          revision: 0,
+          pairs: drawn.pairs,
+        })
+      ).status(),
+      400,
+    );
+    assert.equal((await adminPost({ action: "draw" })).status(), 400);
+    assert.equal(
+      (await adminPost({ action: "format", format: "mix" })).status(),
+      400,
+    );
+    await click("Finalizar turno");
+    await click("Confirmar");
+    await visible("Turno finalizado");
+    await click("Deshacer último resultado");
+    await click("Confirmar");
+    await visible("En espera");
+    assert.deepEqual(
+      await page.locator(".liveCourt div").allInnerTexts(),
+      original,
+    );
+    await click("Cambiar dinámica");
+    await page.selectOption('select[name="format"]', "mix");
+    await click("Guardar dinámica");
+    await visible("Ronda 9");
+    await click("Cambiar dinámica");
+    await page.selectOption('select[name="format"]', "rounds");
+    await click("Guardar dinámica");
+    await visible("Rondas fijas");
+    await visible("Ronda 3");
+    assert.equal(await page.locator(".round").count(), 3);
+    console.log(
+      "Winner stays, rotation, stale submissions, undo and format changes verified",
+    );
+    // Advance the isolated test fixtures past their end without waiting in real time.
+    const db = new DatabaseSync(file);
+    const state = JSON.parse(db.prepare("SELECT state FROM club").get().state);
+    for (const e of state.events) e.date = "2020-01-01";
+    db.prepare("UPDATE club SET state=?").run(JSON.stringify(state));
+    db.close();
+    await page.reload();
+    await visible("Turno finalizado");
+    assert.equal(await page.getByText("Volver a sortear").count(), 0);
+    assert.equal((await adminPost({ action: "draw" })).status(), 400);
+    assert.equal((await adminPost({ action: "unlock" })).status(), 400);
+    assert.equal(
+      (await adminPost({ action: "join", event, player })).status(),
+      400,
+    );
+    await guest.goto("http://127.0.0.1:3134");
+    await guest.getByText("No hay turnos programados").waitFor();
+    await guest.goto(url);
+    await guest.getByText("Turno finalizado").waitFor();
+    assert.equal(await guest.getByText("Me anoto").count(), 0);
+    console.log(
+      "Public redraw log, duration editing, expired signups and history verified",
+    );
+    await click("Cargar resultados");
+    await page.locator('select[name="0"]').selectOption("1");
+    await click("Guardar resultados");
+    await visible("Turno finalizado");
+    const final = await read();
+    assert.equal(
+      final.players.reduce((sum, p) => sum + p.won, 0),
+      6,
+    );
+    assert.equal(
+      final.players.reduce((sum, p) => sum + p.lost, 0),
+      6,
+    );
+    console.log(
+      "Guest signup, account, admin signup, draw and corrected results verified",
+    );
+  } finally {
+    await browser.close();
+  }
+} finally {
+  if (server.exitCode === null) {
+    const ended = once(server, "exit");
+    server.kill();
+    await ended;
+  }
+  rmSync(file, { force: true });
+}

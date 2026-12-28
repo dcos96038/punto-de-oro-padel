@@ -1,0 +1,6 @@
+.env*
+data/
+*.sqlite*
+*.log
+scripts/
+game.test.js

@@ -15,6 +15,8 @@ const server = spawn(
   {
     env: {
       ...process.env,
+      DATABASE_URL: "",
+      VERCEL: "",
       ADMIN_PASSWORD: password,
       DEMO: "true",
       PADEL_DB: file,

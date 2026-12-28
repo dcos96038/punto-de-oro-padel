@@ -1,6 +1,6 @@
 # Punto de Oro
 
-Aplicación de Next.js para organizar turnos de un grupo de pádel. Usa Node.js 24, SQLite en desarrollo local y Vercel Blob privado en producción.
+Aplicación de Next.js para organizar turnos de un grupo de pádel. Usa Node.js 24, SQLite en desarrollo local y PostgreSQL de Neon en producción.
 
 ## Uso local
 
@@ -29,10 +29,14 @@ Cada sorteo nuevo guarda las parejas y la hora del servidor en el historial púb
 
 ## Publicación
 
-El proyecto de Vercel `punto-de-oro-padel` requiere `ADMIN_PASSWORD` y `BLOB_READ_WRITE_TOKEN` en producción. El segundo se configura al conectar el almacén privado. Mantener `DEMO` desactivado. Vercel está conectado al repositorio privado `dcos96038/punto-de-oro-padel`. Los cambios enviados a `main` se despliegan automáticamente en [producción](https://punto-de-oro-padel-eight.vercel.app). No copiar el token de producción al entorno local.
+El proyecto de Vercel `punto-de-oro-padel` usa `ADMIN_PASSWORD` y `DATABASE_URL` (conexión agrupada de Neon) en producción. Los cambios enviados a `main` en GitHub se despliegan automáticamente en [producción](https://punto-de-oro-padel-eight.vercel.app). Evitar copiar credenciales de producción al entorno local. Sin `DATABASE_URL`, el desarrollo local usa SQLite. Los nombres, turnos y resultados son visibles para cualquiera con acceso al sitio.
 
-El estado del grupo se guarda en `club.json` con lectura directa y escritura condicional por ETag para evitar sobrescribir cambios concurrentes. La base SQLite local es independiente. Los nombres, turnos y resultados son visibles para cualquiera con acceso al sitio.
+El esquema PostgreSQL `padel` separa jugadores, turnos, inscripciones y sesiones. Cada cambio se valida y guarda en una transacción. Las escrituras toman un bloqueo por grupo antes de consultar el cupo. El sorteo, sus versiones y los partidos se guardan en los detalles del turno.
+
+Para una instalación nueva, crear el esquema `padel` y ejecutar `db/schema.sql` con `search_path` definido en ese esquema. Para una migración inicial desde el antiguo Blob privado, ejecutar en su lugar `node scripts/migrate.mjs --from-blob` con `DATABASE_URL` y `BLOB_READ_WRITE_TOKEN`. El importador exige que el esquema no exista y verifica todos los datos antes de confirmar. El servicio publicado solo utiliza PostgreSQL.
 
 ## Pruebas
 
 Ejecutar `npm test` para las reglas del sorteo y las estadísticas. Después de compilar, ejecutar `npm run test:e2e` con Google Chrome instalado y el puerto 3134 disponible. La prueba usa una base temporal independiente.
+
+Para validar PostgreSQL con una base de pruebas, definir DATABASE_URL y ejecutar `node scripts/check-neon.mjs` después de compilar. Crea un esquema temporal, prueba inscripciones concurrentes y elimina ese esquema al terminar.

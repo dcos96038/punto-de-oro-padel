@@ -7,8 +7,7 @@ import {
   defaultDuration,
   drawHistory,
 } from "../turns";
-import { readClub, writeClub } from "../storage";
-import { BlobPreconditionFailedError } from "@vercel/blob";
+import { transact } from "../postgres";
 import { NextResponse } from "next/server";
 import { DatabaseSync } from "node:sqlite";
 import {
@@ -353,79 +352,80 @@ function apply(s, b, ctx) {
   }
 }
 const attempts = new Map();
-const path = "club.json";
-async function handle(req, b) {
-  const remote = !!process.env.VERCEL || !!process.env.BLOB_READ_WRITE_TOKEN;
-  const conn = remote ? null : db();
-  conn?.exec("BEGIN IMMEDIATE");
-  try {
-    const blob = remote ? await readClub(path) : null;
-    const s = conn
-      ? JSON.parse(conn.prepare("SELECT state FROM club").get().state)
-      : (blob?.state ?? initial());
-    const sid = req.cookies.get("session")?.value;
-    const session = s.sessions[sid];
-    const ctx = {
-      sid,
-      user: session?.expires > Date.now() ? session.user : null,
-    };
-    let extra;
-    if (b?.action === "inspectInvite") {
-      extra = { claimId: invitedPlayer(s, b.code)?.id ?? null };
-    } else if (b) {
-      if (["login", "register"].includes(b.action)) {
-        const key = Math.floor(Date.now() / 60000);
-        if (!attempts.has(key)) {
-          attempts.clear();
-          attempts.set(key, 0);
-        }
-        check(attempts.get(key) < 30, "Demasiados intentos. Espera un minuto.");
-        attempts.set(key, attempts.get(key) + 1);
+function respond(req, b, s) {
+  const sid = req.cookies.get("session")?.value;
+  const session = s.sessions[sid];
+  const ctx = {
+    sid,
+    user: session?.expires > Date.now() ? session.user : null,
+  };
+  let extra;
+  if (b?.action === "inspectInvite") {
+    extra = { claimId: invitedPlayer(s, b.code)?.id ?? null };
+  } else if (b) {
+    if (["login", "register"].includes(b.action)) {
+      const key = Math.floor(Date.now() / 60000);
+      if (!attempts.has(key)) {
+        attempts.clear();
+        attempts.set(key, 0);
       }
-      for (const [key, v] of Object.entries(s.sessions))
-        if (v.expires < Date.now()) delete s.sessions[key];
-      extra = apply(s, b, ctx);
-      if (conn) conn.prepare("UPDATE club SET state=?").run(JSON.stringify(s));
-      else await writeClub(path, s, blob?.etag);
+      check(attempts.get(key) < 30, "Demasiados intentos. Espera un minuto.");
+      attempts.set(key, attempts.get(key) + 1);
     }
-    const players = s.players.map(({ id, name, side, username }) => ({
-      id,
-      name,
-      side,
-      account: !!username,
-      ...stats(id, s.events),
-    }));
-    const response = NextResponse.json(
-      {
-        players,
-        serverNow: Date.now(),
-        events: s.events.sort((a, b) =>
-          (a.date + a.time).localeCompare(b.date + b.time),
-        ),
-        user: ctx.user,
-        ...extra,
-      },
-      { headers: { "Cache-Control": "no-store" } },
-    );
-    if (ctx.sid !== sid)
-      response.cookies.set("session", ctx.sid, {
-        httpOnly: true,
-        sameSite: "lax",
-        secure: req.headers.get("x-forwarded-proto") === "https",
-        path: "/",
-        maxAge: ctx.sid ? 2592000 : 0,
-      });
-    conn?.exec("COMMIT");
-    return response;
-  } catch (error) {
-    conn?.exec("ROLLBACK");
-    if (error instanceof BlobPreconditionFailedError)
-      return NextResponse.json(
-        {
-          error: "Hubo otro cambio. Actualiza la página y vuelve a intentarlo.",
-        },
-        { status: 409 },
+    for (const [key, v] of Object.entries(s.sessions))
+      if (v.expires < Date.now()) delete s.sessions[key];
+    extra = apply(s, b, ctx);
+  }
+  const players = s.players.map(({ id, name, side, username }) => ({
+    id,
+    name,
+    side,
+    account: !!username,
+    ...stats(id, s.events),
+  }));
+  const response = NextResponse.json(
+    {
+      players,
+      serverNow: Date.now(),
+      events: s.events.sort((a, b) =>
+        (a.date + a.time).localeCompare(b.date + b.time),
+      ),
+      user: ctx.user,
+      ...extra,
+    },
+    { headers: { "Cache-Control": "no-store" } },
+  );
+  if (ctx.sid !== sid)
+    response.cookies.set("session", ctx.sid, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: req.headers.get("x-forwarded-proto") === "https",
+      path: "/",
+      maxAge: ctx.sid ? 2592000 : 0,
+    });
+  return response;
+}
+async function handle(req, b) {
+  const write = !!b && b.action !== "inspectInvite";
+  try {
+    if (process.env.DATABASE_URL || process.env.VERCEL)
+      return await transact(write, (state) => respond(req, b, state));
+    const conn = db();
+    conn.exec("BEGIN IMMEDIATE");
+    try {
+      const state = JSON.parse(
+        conn.prepare("SELECT state FROM club").get().state,
       );
+      const result = respond(req, b, state);
+      if (write)
+        conn.prepare("UPDATE club SET state=?").run(JSON.stringify(state));
+      conn.exec("COMMIT");
+      return result;
+    } catch (error) {
+      conn.exec("ROLLBACK");
+      throw error;
+    }
+  } catch (error) {
     if (!(error instanceof InputError)) {
       console.error("Club storage", error.name, error.code);
       return NextResponse.json(

@@ -9,8 +9,10 @@
     "test:e2e": "node scripts/check.mjs"
   },
   "dependencies": {
+    "@better-auth/passkey": "^1.7.32",
     "@fontsource-variable/manrope": "^6.0.0",
     "@vercel/blob": "^3.0.1",
+    "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",
     "next": "^16.5.3",
     "pg": "^8.23.1",

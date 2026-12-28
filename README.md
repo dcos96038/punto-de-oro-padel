@@ -6,7 +6,7 @@ Aplicación de Next.js para organizar turnos de un grupo de pádel. Usa Node.js 
 
 1. Ejecutar `npm ci`.
 2. Si no existe `.env.local`, generar la contraseña con `echo "ADMIN_PASSWORD=$(openssl rand -hex 20)" > .env.local`. Agregar `DEMO=true` antes del primer inicio para incluir jugadores y un turno de ejemplo.
-3. Ejecutar `npm run dev` y abrir http://localhost:3000.
+3. Configurar `BETTER_AUTH_URL=http://localhost:3000` y una clave aleatoria `BETTER_AUTH_SECRET` en `.env.local` (generar con `openssl rand -hex 32`). Ejecutar `node --env-file=.env.local scripts/auth-migrate.mjs` antes del primer inicio. Ejecutar `npm run dev` y abrir http://localhost:3000.
 4. Iniciar sesión como `admin` con la contraseña configurada. El menú Administrador permite quitar los ejemplos. El botón Nuevo turno publica el turno en la página. Compartir permite copiar el enlace o abrir WhatsApp para enviar el anuncio.
 
 Los horarios son de Argentina. La inscripción es individual. Elegir Hoy, Mañana o una fecha manual. Cada cancha admite dos parejas y el turno puede incluir una pareja adicional. Con el cupo completo el administrador puede sortear las parejas, repetir el sorteo o deshacerlo para cambiar la lista. El ranking individual se ordena por victorias y luego por porcentaje de victorias. Los descansos y partidos sin resultado no cuentan.
@@ -27,11 +27,19 @@ La duración predeterminada es de 90 minutos, incluso para los turnos anteriores
 
 Cada sorteo nuevo guarda las parejas y la hora del servidor en el historial público del turno. Anular un sorteo permite cambiar la lista sin eliminar las parejas anteriores. Los turnos cancelados quedan en el Historial. Si un turno tenía parejas antes de incorporar el registro, se muestran como primer sorteo sin hora conocida.
 
+## Acceso
+
+Better Auth administra las credenciales de las cuentas y las sesiones de 30 días. Los invitados mantienen su sesión independiente. Al ingresar por primera vez con una contraseña anterior, se verifica el hash existente, se crea la identidad en Better Auth y se retira el hash anterior. Se conservan los identificadores de jugador. El acceso por usuario usa una dirección interna bajo `accounts.padel.invalid` que no recibe correo.
+
+En el perfil, seleccionar Agregar llave de acceso desde un dispositivo compatible. El administrador también puede registrar una llave desde Administración. Usar siempre la misma URL de producción para las llaves.
+
+Para habilitar Google, configurar `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` de una aplicación web de Google Cloud y registrar como URL de redirección el origen de `BETTER_AUTH_URL` seguido de `/api/auth/callback/google`. Volver a desplegar después de cambiar las variables. Si ya existe una cuenta, iniciar sesión con usuario y contraseña y seleccionar Vincular Google en el perfil. Para reclamar un perfil sin cuenta, utilizar la invitación privada del administrador. No se vinculan perfiles automáticamente por nombre.
+
 ## Publicación
 
-El proyecto de Vercel `punto-de-oro-padel` usa `ADMIN_PASSWORD` y `DATABASE_URL` (conexión agrupada de Neon) en producción. Los cambios enviados a `main` en GitHub se despliegan automáticamente en [producción](https://punto-de-oro-padel-eight.vercel.app). Evitar copiar credenciales de producción al entorno local. Sin `DATABASE_URL`, el desarrollo local usa SQLite. Los nombres, turnos y resultados son visibles para cualquiera con acceso al sitio.
+El proyecto de Vercel `punto-de-oro-padel` usa `ADMIN_PASSWORD`, `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL` y `DATABASE_URL` (conexión agrupada de Neon) en producción. Los cambios enviados a `main` en GitHub se despliegan automáticamente en [producción](https://punto-de-oro-padel-eight.vercel.app). Evitar copiar credenciales de producción al entorno local. Sin `DATABASE_URL`, el desarrollo local usa SQLite. Los nombres, turnos y resultados son visibles para cualquiera con acceso al sitio.
 
-El esquema PostgreSQL `padel` separa jugadores, turnos, inscripciones y sesiones. Cada cambio se valida y guarda en una transacción. Las escrituras toman un bloqueo por grupo antes de consultar el cupo. El sorteo, sus versiones y los partidos se guardan en los detalles del turno.
+Ejecutar `node scripts/auth-migrate.mjs` con las variables del entorno de destino para crear las tablas de Better Auth antes de publicar. El esquema PostgreSQL `padel` separa jugadores, turnos, inscripciones y sesiones. Cada cambio se valida y guarda en una transacción. Las escrituras toman un bloqueo por grupo antes de consultar el cupo. El sorteo, sus versiones y los partidos se guardan en los detalles del turno.
 
 Para una instalación nueva, crear el esquema `padel` y ejecutar `db/schema.sql` con `search_path` definido en ese esquema. Para una migración inicial desde el antiguo Blob privado, ejecutar en su lugar `node scripts/migrate.mjs --from-blob` con `DATABASE_URL` y `BLOB_READ_WRITE_TOKEN`. El importador exige que el esquema no exista y verifica todos los datos antes de confirmar. El servicio publicado solo utiliza PostgreSQL.
 

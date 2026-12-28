@@ -35,6 +35,7 @@ import {
   endTime,
 } from "./turns";
 import { FormatPicker, LiveGames, GameForm } from "./Formats";
+import { Access } from "./Access";
 import Court from "./Court";
 function Ranking({ players, show }) {
   const rows = ranking(players);
@@ -361,7 +362,7 @@ export default function Home() {
       event
     )
       S(event.id);
-    if (value !== "claim" && value !== "code") C("");
+    if (!["claim", "code", "google"].includes(value)) C("");
     M(value);
     P(p?.id);
     E("");
@@ -386,7 +387,26 @@ export default function Home() {
         if (!r.ok) throw Error();
         if (version !== pending.current) return;
         updateData(d);
-        if (invite) {
+        if (new URLSearchParams(location.search).get("acceso") === "error") {
+          history.replaceState(history.state, "", location.pathname);
+          sessionStorage.removeItem("padelInvite");
+          open("login");
+          E("No se pudo iniciar sesión con Google. Intenta nuevamente.");
+        } else if (d.googleProfile) {
+          const stored = sessionStorage.getItem("padelInvite");
+          C(invite || stored || "");
+          open("google");
+          history.replaceState(
+            history.state,
+            "",
+            location.pathname + location.search,
+          );
+        } else if (d.authenticated && sessionStorage.getItem("padelInvite")) {
+          sessionStorage.removeItem("padelInvite");
+          E(
+            "Esta cuenta ya tiene un perfil. La invitación sigue disponible para otra cuenta.",
+          );
+        } else if (invite) {
           history.replaceState(
             history.state,
             "",
@@ -467,7 +487,9 @@ export default function Home() {
       pending.current++;
       updateData(next);
       open();
-      if (action === "register" && fields.code)
+      if (action === "connectGoogle" || action === "logout")
+        sessionStorage.removeItem("padelInvite");
+      if ((action === "register" && fields.code) || action === "connectGoogle")
         open(
           "claimed",
           next.players.find((x) => x.id === next.user),
@@ -494,6 +516,7 @@ export default function Home() {
       fields.claimId = target;
       if (code) fields.code = code;
     }
+    if (action === "connectGoogle" && code) fields.code = code;
     if (action === "create") fields.extraPair = fields.extraPair === "true";
     if (action === "edit") fields.player = target;
     if (action === "finish") {
@@ -596,7 +619,18 @@ export default function Home() {
           </nav>
           <button
             className="outline account"
-            onClick={() => open(admin ? "admin" : me ? "profile" : "login", me)}
+            onClick={() =>
+              open(
+                data.googleProfile
+                  ? "google"
+                  : admin
+                    ? "admin"
+                    : me
+                      ? "profile"
+                      : "login",
+                me,
+              )
+            }
           >
             <UserRound />
             {admin
@@ -965,7 +999,7 @@ export default function Home() {
           ))}
       </main>
       {modal && (
-        <Modal close={() => open()}>
+        <Modal close={() => (data.googleProfile ? send("logout") : open())}>
           {modal === "share" && (
             <>
               <h2>Compartir turno</h2>
@@ -1173,6 +1207,56 @@ export default function Home() {
               {submit("Guardar resultados")}
             </form>
           )}
+          {modal === "google" && data.googleProfile && (
+            <form onSubmit={form("connectGoogle")}>
+              <h2>Completar perfil</h2>
+              {code ? (
+                <>
+                  <p>
+                    Usa tu cuenta de Google para reclamar el perfil de la
+                    invitación.
+                  </p>
+                  <button
+                    type="button"
+                    className="text"
+                    onClick={() => {
+                      sessionStorage.removeItem("padelInvite");
+                      C("");
+                    }}
+                  >
+                    Continuar sin invitación
+                  </button>
+                </>
+              ) : me ? (
+                <p>Vincular Google a {me.name} y conservar tus partidos.</p>
+              ) : (
+                <>
+                  <label>
+                    Código de invitación (opcional)
+                    <input
+                      name="code"
+                      onChange={(e) => F(e.target.value.trim())}
+                    />
+                  </label>
+                  {!mode && (
+                    <Fields p={{ name: data.googleProfile, side: "Ambos" }} />
+                  )}
+                </>
+              )}
+              {submit("Confirmar perfil")}
+              <small>
+                Si ya tienes cuenta, ingresa con tu contraseña y vincula Google
+                desde tu perfil.
+              </small>
+              <button
+                type="button"
+                className="text"
+                onClick={() => send("logout")}
+              >
+                Cerrar sesión
+              </button>
+            </form>
+          )}
           {modal === "admin" && (
             <>
               <h2>Administración</h2>
@@ -1225,6 +1309,10 @@ export default function Home() {
               )}
             </>
           )}
+          {data.authenticated &&
+            (modal === "admin" || (modal === "profile" && me === p)) && (
+              <Access settings google={data.googleEnabled && !admin} fail={E} />
+            )}
           {(modal === "admin" || (modal === "profile" && me === p)) && (
             <button className="text" onClick={() => send("logout")}>
               <LogOut />
@@ -1318,6 +1406,23 @@ export default function Home() {
                     ? "Iniciar sesión"
                     : "Crear cuenta"}
               </h2>
+              {modal === "login" && (
+                <>
+                  <Access google={data.googleEnabled} fail={E} />
+                  {data.googleEnabled && (
+                    <small>
+                      ¿Ya tienes usuario? Ingresa con contraseña para vincular
+                      Google desde tu perfil.
+                    </small>
+                  )}
+                </>
+              )}
+              {modal === "register" && data.googleEnabled && (
+                <Access google invite={mode || undefined} fail={E} />
+              )}
+              {modal === "claim" && code && data.googleEnabled && (
+                <Access google invite={code} fail={E} />
+              )}
               {modal === "claim" && p && (
                 <>
                   <div>

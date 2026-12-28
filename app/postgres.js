@@ -106,7 +106,7 @@ export async function transact(write, run) {
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [schema]);
     const state = await readState(client);
     const before = structuredClone(state);
-    const response = run(state);
+    const response = await run(state);
     await saveChanges(client, before, state);
     await client.query("COMMIT");
     return response;

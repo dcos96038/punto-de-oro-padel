@@ -859,3 +859,16 @@ select {
   height: 18px;
   accent-color: var(--green);
 }
+.access {
+  display: grid;
+  gap: 10px;
+}
+.access .outline {
+  width: 100%;
+}
+.access small {
+  line-height: 1.55;
+}
+.access .text {
+  font-size: 13px;
+}

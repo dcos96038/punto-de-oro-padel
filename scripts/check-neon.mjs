@@ -1,9 +1,13 @@
 import { spawn } from "node:child_process";
 import { once } from "node:events";
-import { randomUUID } from "node:crypto";
+import { randomUUID, scryptSync } from "node:crypto";
 import assert from "node:assert/strict";
 const schema = "padel_test_" + randomUUID().replaceAll("-", "");
 process.env.PADEL_TEST_SCHEMA = schema;
+process.env.BETTER_AUTH_URL = "http://127.0.0.1:3137";
+process.env.BETTER_AUTH_SECRET = randomUUID() + randomUUID();
+const { prefix } = await import("../lib/auth.js");
+await import("./auth-migrate.mjs");
 const { initialize } = await import("./migrate.mjs");
 const { connection, readState } = await import("../app/postgres.js");
 const password = randomUUID();
@@ -12,6 +16,12 @@ const players = [1, 2, 3].map((n) => ({
   name: "Test " + n,
   side: "Ambos",
 }));
+const salt = randomUUID();
+Object.assign(players[1], {
+  username: "legacy",
+  salt,
+  hash: scryptSync(password, salt, 64).toString("hex"),
+});
 const event = {
   id: randomUUID(),
   date: "2039-10-12",
@@ -69,6 +79,18 @@ try {
   assert.equal(snapshot.players.length, 4);
   assert.equal(snapshot.events[0].ids.length, 4);
   assert.equal(snapshot.sessions[session].user, players[0].id);
+  const legacy = await api({ action: "login", username: "legacy", password });
+  assert.equal(legacy.data.user, players[1].id);
+  assert.equal((await api(null, legacy.cookie)).data.user, players[1].id);
+  const migrated = (await readState(connection())).players.find(
+    (p) => p.id === players[1].id,
+  );
+  assert.ok(migrated.authId && !migrated.hash && !migrated.salt);
+  assert.equal(
+    (await api({ action: "login", username: "legacy", password })).data.user,
+    players[1].id,
+  );
+  console.log("Existing player successfully migrated to Better Auth");
   const login = await api({ action: "login", username: "admin", password });
   assert.equal(login.data.user, "admin");
   const admin = (body) => api(body, login.cookie);
@@ -110,5 +132,14 @@ try {
     await exited;
   }
   await connection().query(`DROP SCHEMA ${schema} CASCADE`);
+  for (const table of [
+    "passkey",
+    "session",
+    "account",
+    "verification",
+    "rate",
+    "user",
+  ])
+    await connection().query(`DROP TABLE IF EXISTS "${prefix}${table}"`);
   await connection().end();
 }

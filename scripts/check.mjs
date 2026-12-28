@@ -1,5 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
@@ -9,13 +9,25 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 const file = join(tmpdir(), randomUUID() + ".sqlite");
 const password = randomUUID();
+const authEnv = {
+  BETTER_AUTH_SECRET: randomUUID() + randomUUID(),
+  BETTER_AUTH_URL: "http://localhost:3134",
+  GOOGLE_CLIENT_ID: "test.apps.googleusercontent.com",
+  GOOGLE_CLIENT_SECRET: randomUUID(),
+  PADEL_DB: file,
+  DATABASE_URL: "",
+  VERCEL: "",
+};
+execFileSync(process.execPath, ["scripts/auth-migrate.mjs"], {
+  env: { ...process.env, ...authEnv },
+});
 const server = spawn(
   process.execPath,
   ["node_modules/next/dist/bin/next", "start", "-p", "3134", "-H", "127.0.0.1"],
   {
     env: {
       ...process.env,
-      DATABASE_URL: "",
+      ...authEnv,
       VERCEL: "",
       ADMIN_PASSWORD: password,
       DEMO: "true",
@@ -36,7 +48,7 @@ try {
     const page = await browser.newPage({
       viewport: { width: 1350, height: 960 },
     });
-    page.setDefaultTimeout(3000);
+    page.setDefaultTimeout(7000);
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
     const fill = (name, value) =>
@@ -44,7 +56,7 @@ try {
     const visible = (text) =>
       page.getByText(text, { exact: true }).first().waitFor();
     page.on("pageerror", (e) => console.error(e));
-    await page.goto("http://127.0.0.1:3134");
+    await page.goto("http://localhost:3134");
     await visible("Me anoto");
     assert.ok(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
@@ -64,7 +76,47 @@ try {
     await click("Crear cuenta");
     await page.locator("dialog").waitFor({ state: "detached" });
     await click("Jugador");
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("WebAuthn.enable");
+    await cdp.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    await click("Agregar llave de acceso");
+    await visible("Llave de acceso activada.");
     await click("Cerrar sesión");
+    await click("Iniciar sesión");
+    await click("Usar llave de acceso");
+    await visible("Ya estoy anotado");
+    await click("Jugador");
+    await click("Cerrar sesión");
+    const testUrl = "http://localhost:3134/api/auth/";
+    assert.equal(
+      (
+        await page.request.post(testUrl + "sign-up/email", { data: {} })
+      ).status(),
+      404,
+    );
+    const oauth = await page.request.post(testUrl + "sign-in/social", {
+      headers: { Origin: "http://localhost:3134" },
+      data: { provider: "google", callbackURL: "/", disableRedirect: true },
+    });
+    const google = new URL((await oauth.json()).url);
+    assert.equal(google.hostname, "accounts.google.com");
+    assert.equal(
+      google.searchParams.get("redirect_uri"),
+      testUrl + "callback/google",
+    );
+    console.log(
+      "Virtual passkey login and Google authorization redirect verified",
+    );
+
     await click("Iniciar sesión");
     await fill("username", "admin");
     await fill("password", password);
@@ -82,7 +134,7 @@ try {
     await click("Sortear parejas");
     await visible("Nuevo sorteo · Sorteo n.º 3");
     const spectator = await browser.newPage();
-    await spectator.goto("http://127.0.0.1:3134");
+    await spectator.goto("http://localhost:3134");
     await spectator.getByText("Historial de sorteos (3)").click();
     await spectator.getByText("Sorteo n.º 2 · Anulado").waitFor();
     assert.equal(await spectator.locator(".record").count(), 3);
@@ -94,7 +146,7 @@ try {
     await click("Guardar resultados");
     await visible("Turno finalizado");
     const read = async () =>
-      await (await page.request.get("http://127.0.0.1:3134/api")).json();
+      await (await page.request.get("http://localhost:3134/api")).json();
     const before = await read();
     assert.equal(before.players.filter((p) => p.won === 1).length, 4);
     await click("Corregir resultados");
@@ -149,7 +201,7 @@ try {
     await guest.getByText("Test Club").waitFor();
     const event = (await read()).events.find((e) => e.club === "Test Club").id;
     const post = async (data) =>
-      guest.request.post("http://127.0.0.1:3134/api", {
+      guest.request.post("http://localhost:3134/api", {
         data: { event, ...data },
       });
     assert.equal((await post({ action: "cancel" })).status(), 400);
@@ -163,7 +215,7 @@ try {
     assert.ok((await post({ action: "leave" })).ok());
     const player = after.players.find((p) => p.name === "Otro Jugador").id;
     const { code } = await (
-      await page.request.post("http://127.0.0.1:3134/api", {
+      await page.request.post("http://localhost:3134/api", {
         data: { action: "invite", player },
       })
     ).json();
@@ -213,7 +265,7 @@ try {
     await recipient.getByRole("button", { name: "Activar mi perfil" }).click();
     await recipient.getByText("Perfil activado").waitFor({ timeout: 5000 });
     const claimed = await (
-      await recipient.request.get("http://127.0.0.1:3134/api")
+      await recipient.request.get("http://localhost:3134/api")
     ).json();
     assert.equal(claimed.user, player);
     assert.deepEqual(
@@ -251,7 +303,7 @@ try {
       (e) => e.club === "Rotation Club",
     ).id;
     const adminPost = (data) =>
-      page.request.post("http://127.0.0.1:3134/api", {
+      page.request.post("http://localhost:3134/api", {
         data: { event: rotation, ...data },
       });
     for (const p of after.players.slice(0, 6))
@@ -332,7 +384,7 @@ try {
       (await adminPost({ action: "join", event, player })).status(),
       400,
     );
-    await guest.goto("http://127.0.0.1:3134");
+    await guest.goto("http://localhost:3134");
     await guest.getByText("No hay turnos programados").waitFor();
     await guest.goto(url);
     await guest.getByText("Turno finalizado").waitFor();
@@ -366,4 +418,5 @@ try {
     await ended;
   }
   rmSync(file, { force: true });
+  rmSync(file + ".auth", { force: true });
 }

@@ -29,7 +29,7 @@ Cada sorteo nuevo guarda las parejas y la hora del servidor en el historial púb
 
 ## Publicación
 
-El proyecto de Vercel `punto-de-oro-padel` requiere `ADMIN_PASSWORD` y `BLOB_READ_WRITE_TOKEN` en producción. El segundo se configura al conectar el almacén privado. Mantener `DEMO` desactivado. Ejecutar `vercel deploy --prod` desde el proyecto vinculado. No copiar el token de producción al entorno local.
+El proyecto de Vercel `punto-de-oro-padel` requiere `ADMIN_PASSWORD` y `BLOB_READ_WRITE_TOKEN` en producción. El segundo se configura al conectar el almacén privado. Mantener `DEMO` desactivado. Vercel está conectado al repositorio privado `dcos96038/punto-de-oro-padel`. Los cambios enviados a `main` se despliegan automáticamente en [producción](https://punto-de-oro-padel-eight.vercel.app). No copiar el token de producción al entorno local.
 
 El estado del grupo se guarda en `club.json` con lectura directa y escritura condicional por ETag para evitar sobrescribir cambios concurrentes. La base SQLite local es independiente. Los nombres, turnos y resultados son visibles para cualquiera con acceso al sitio.
 

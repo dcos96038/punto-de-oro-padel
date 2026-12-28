@@ -11,6 +11,7 @@
   "dependencies": {
     "@better-auth/passkey": "^1.7.32",
     "@fontsource-variable/manrope": "^6.0.0",
+    "@fontsource/anton": "^6.0.1",
     "@vercel/blob": "^3.0.1",
     "better-auth": "^1.7.32",
     "lucide-react": "^1.96.0",

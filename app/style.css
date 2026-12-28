@@ -2,14 +2,17 @@
   box-sizing: border-box;
 }
 :root {
-  --green: #07583e;
-  --muted: #65746f;
-  --line: #e0e7e3;
+  --ink: #131d37;
+  --lime: #e5f740;
+  --green: #12664f;
+  --muted: #596073;
+  --line: #e2ddcf;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 }
 body {
   margin: 0;
-  background: #f5f7f5;
-  color: #172c25;
+  background: #faf6ed;
+  color: var(--ink);
   font:
     15px "Manrope Variable",
     sans-serif;
@@ -34,15 +37,49 @@ a {
   text-decoration: none;
   padding: 0;
   font-size: 14px;
-  transition: 0.15s;
+  touch-action: manipulation;
+  transition:
+    transform 160ms var(--ease-out),
+    background-color 150ms ease,
+    color 150ms ease;
 }
 button:disabled {
   cursor: default;
 }
-button:hover:not(:disabled),
-a:hover {
-  filter: brightness(0.93);
-  color: #078453;
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #315ee4;
+  outline-offset: 3px;
+}
+.hero button:focus-visible {
+  outline-color: white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:active:not(:disabled, :focus-visible),
+  a:active:not(:focus-visible) {
+    transform: scale(0.97);
+    transition-duration: 100ms;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .outline:hover,
+  .vacant:enabled:hover,
+  .eventRow:hover,
+  button.row:hover,
+  nav button:not([aria-current]):hover {
+    background: #f1efdf;
+  }
+  button.primary:enabled:hover {
+    background: #253964;
+  }
+  button.lime:enabled:hover {
+    background: #ff825f;
+  }
+  .text:hover,
+  .durationEdit:hover {
+    text-decoration: underline;
+  }
 }
 svg {
   width: 19px;
@@ -55,7 +92,7 @@ svg {
   margin: auto;
 }
 header {
-  background: white;
+  background: #fffdf7;
   border-bottom: 1px solid var(--line);
 }
 .nav,
@@ -85,47 +122,50 @@ nav,
 }
 .brand {
   font-size: 22px;
-  font-weight: 850;
-  letter-spacing: -1px;
-  color: #103f31;
+  text-transform: uppercase;
+  color: var(--ink);
 }
 .brand svg {
   width: 37px;
   height: 37px;
 }
 nav {
-  gap: 12px;
+  gap: 4px;
+  background: white;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 32px;
 }
 nav button {
-  color: #64716d;
-  padding: 12px 17px;
-  border-radius: 12px;
+  color: var(--muted);
+  padding: 11px 16px;
+  border-radius: 30px;
 }
-nav .active,
+nav [aria-current],
+.primary {
+  color: white;
+  background: var(--ink);
+}
+nav [aria-current] svg {
+  color: var(--lime);
+}
 .pill {
-  color: var(--green);
-  background: #e5f5eb;
+  color: var(--ink);
+  background: var(--lime);
 }
 .outline,
 .primary,
 .lime {
-  border-radius: 11px;
+  border-radius: 30px;
   padding: 0 18px;
   height: 44px;
 }
 .outline {
   background: white;
-  border: 1px solid #d9e1dd;
+  border: 1px solid var(--ink);
   box-shadow: 0 2px 3px #183e2810;
 }
-.primary {
-  background: var(--green);
-  color: white;
-}
-button.primary:hover:not(:disabled) {
-  color: white;
-  background: #09744e;
-}
+
 .actions {
   gap: 10px;
 }
@@ -138,66 +178,95 @@ h3,
 p {
   margin: 0;
 }
+h1,
+h2,
+.brand {
+  font-family: Anton, "Manrope Variable", sans-serif;
+  font-style: italic;
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
 h1 {
-  font-size: 32px;
-  letter-spacing: -1.3px;
-  font-weight: 850;
+  font-size: 36px;
+  text-transform: uppercase;
 }
 .heading {
-  margin-bottom: 22px;
+  margin-bottom: 16px;
 }
 .hero {
   position: relative;
   overflow: hidden;
-  border-radius: 24px;
-  background:
-    radial-gradient(ellipse at 85% 80%, #0a7753, transparent 56%),
-    linear-gradient(115deg, #043e30, #07543f);
+  isolation: isolate;
+  border-radius: 26px;
+  border: 2px solid var(--ink);
+  background: #315cc7;
   color: white;
+  box-shadow: 0 4px var(--ink);
 }
-.hero:before {
+.hero::before {
   content: "";
   position: absolute;
-  inset: 0;
-  background-image: radial-gradient(#d1ffe42a 0.8px, transparent 1px);
-  background-size: 15px 15px;
-  mask-image: linear-gradient(90deg, transparent 32%, black);
+  inset: 11px;
+  border: 2px solid #fff6;
+  border-radius: 17px;
+  background:
+    linear-gradient(
+      90deg,
+      transparent 50%,
+      #fff7 50% calc(50% + 2px),
+      transparent 0
+    ),
+    linear-gradient(#fff5, #fff5) center / 76% 2px no-repeat,
+    linear-gradient(
+      90deg,
+      transparent 12%,
+      #fff5 12% calc(12% + 2px),
+      transparent 0 88%,
+      #fff5 88% calc(88% + 2px),
+      transparent 0
+    );
+  mask-image: linear-gradient(90deg, #0002 36%, black 68%);
+  z-index: -1;
 }
 .details {
-  position: relative;
-  padding: 34px 40px;
-  max-width: 60%;
+  padding: 32px 40px 36px;
+  max-width: 62%;
 }
 .court {
   position: absolute;
-  right: 2%;
-  width: 50%;
-  height: 96%;
-  top: 1%;
-  stroke-width: 1;
+  right: 4%;
+  width: 42%;
+  height: 95%;
+  top: 2%;
+  filter: drop-shadow(3px 6px 0 #101a3366);
+  z-index: -1;
 }
 .badge {
   width: fit-content;
-  gap: 8px;
+  gap: 7px;
   border-radius: 20px;
-  color: #d0ff82;
-  font-size: 13px;
-  background: #c4ff6b18;
-  border: 1px solid #bcf98440;
-  font-weight: 750;
+  font-size: 12px;
+  background: #084f3d;
+  font-weight: 800;
   padding: 6px 13px;
 }
 .badge i {
   width: 7px;
   height: 7px;
-  background: #c0fa56;
+  background: var(--lime);
   border-radius: 50%;
 }
 .hero h2 {
-  font-size: clamp(27px, 3.3vw, 39px);
-  letter-spacing: -1.6px;
+  font-size: 23px;
   line-height: 1.2;
-  margin: 15px 0 17px;
+  margin: 14px 0;
+}
+.timeRange {
+  display: block;
+  font-size: clamp(42px, 6vw, 74px);
+  color: var(--lime);
+  text-shadow: 2px 3px var(--ink);
+  margin-top: 4px;
 }
 .info,
 .capacity {
@@ -210,32 +279,30 @@ h1 {
   gap: 9px;
   overflow-wrap: anywhere;
 }
-.info span:first-child {
-  border-right: 1px solid #ffffff50;
-  padding-right: 16px;
-  margin-right: 3px;
-}
+
 .capacity {
   margin-top: 12px;
   font-size: 15px;
-  color: #e1eee8;
+  color: #fff;
   gap: 9px;
 }
 .capacity b {
   opacity: 0.65;
 }
 .hero svg:not(.court) {
-  color: #b5e4ce;
+  color: #fff;
 }
 .cta {
   gap: 18px;
-  margin-top: 28px;
+  margin-top: 21px;
   font-size: 14px;
-  color: #def0e7;
+  color: #fff;
 }
 .lime {
-  background: #c3f95b;
-  color: #123e28;
+  background: #ff704c;
+  color: #070f23;
+  border: 2px solid var(--ink);
+  box-shadow: 0 3px var(--ink);
   height: 48px;
   padding: 0 25px;
   font-size: 16px;
@@ -260,9 +327,7 @@ section {
   box-shadow: 0 3px 6px #18362704;
 }
 h2 {
-  font-size: 21px;
-  font-weight: 825;
-  letter-spacing: -0.7px;
+  font-size: 22px;
 }
 .sectionTitle {
   gap: 11px;
@@ -271,7 +336,7 @@ h2 {
 .sectionTitle svg {
   width: 23px;
   height: 23px;
-  color: #087650;
+  color: var(--ink);
   stroke-width: 2.2;
 }
 .pill {
@@ -352,8 +417,8 @@ small {
 }
 .vacant {
   border: 1.5px dashed #cddbd2;
-  color: #72847a;
-  background: #fafcfb;
+  color: var(--muted);
+  background: #fffdf7;
   font-weight: 600;
   font-size: 14px;
 }
@@ -436,8 +501,23 @@ dialog {
   color: inherit;
 }
 dialog::backdrop {
-  background: #06241988;
+  background: #101a3380;
   backdrop-filter: blur(3px);
+}
+dialog[open] {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog[open] {
+      transform: translateY(8px) scale(0.97);
+    }
+  }
 }
 .dialogBody,
 form,
@@ -454,9 +534,9 @@ label {
 }
 .close {
   position: absolute;
-  right: 20px;
-  top: 22px;
-  padding: 6px;
+  right: 12px;
+  top: 18px;
+  padding: 13px;
 }
 label {
   gap: 7px;
@@ -489,12 +569,6 @@ select {
   .columns {
     grid-template-columns: 1fr;
   }
-  nav {
-    gap: 0;
-  }
-  nav button {
-    padding: 10px;
-  }
   .details {
     padding: 26px;
   }
@@ -507,7 +581,7 @@ select {
     font-size: 14px;
   }
 }
-@media (max-width: 720px) {
+@media (max-width: 800px) {
   .nav {
     flex-wrap: wrap;
     height: auto;
@@ -522,13 +596,20 @@ select {
     width: 32px;
   }
   nav {
-    order: 3;
-    width: 100%;
-    justify-content: space-between;
+    position: fixed;
+    z-index: 2;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(94%, 440px);
+    border-radius: 24px;
+    box-shadow: 0 4px 20px #101a3326;
   }
   nav button {
-    font-size: 13px;
-    padding: 10px 12px;
+    border-radius: 20px;
+  }
+  html {
+    scroll-padding-bottom: 100px;
   }
   .outline,
   .actions .primary {
@@ -538,7 +619,7 @@ select {
     gap: 6px;
   }
   main.wrap {
-    padding-top: 22px;
+    padding: 20px 0 calc(105px + env(safe-area-inset-bottom));
   }
   .heading {
     flex-wrap: wrap;
@@ -546,25 +627,31 @@ select {
     margin-bottom: 16px;
   }
   h1 {
-    font-size: 24px;
+    font-size: 26px;
   }
   .hero {
-    border-radius: 18px;
+    border-radius: 22px;
+  }
+  .hero::before {
+    inset: 7px;
+    mask-image: linear-gradient(90deg, #0001 45%, #0009);
   }
   .details {
     max-width: 100%;
-    padding: 22px 19px;
+    padding: 21px;
   }
   .hero h2 {
-    font-size: 26px;
-    letter-spacing: -1px;
+    font-size: 18px;
+    max-width: 68%;
+  }
+  .timeRange {
+    font-size: clamp(30px, 9.4vw, 48px);
   }
   .court {
-    width: 34%;
+    width: 37%;
     right: 1%;
-    top: 0;
-    height: 27%;
-    opacity: 0.68;
+    top: 10px;
+    height: 130px;
   }
   .info,
   .capacity {
@@ -574,11 +661,11 @@ select {
   .info span {
     gap: 6px;
   }
-  .info span:first-child {
-    padding-right: 9px;
-  }
+
   .cta {
-    margin-top: 23px;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
     font-size: 13px;
   }
   .lime {
@@ -739,6 +826,7 @@ select {
 }
 @media (max-width: 800px) {
   nav button {
+    padding: 9px 2px;
     flex-direction: column;
     flex: 1;
     font-size: 12px;
@@ -766,15 +854,13 @@ select {
   }
 }
 .durationEdit {
-  color: #dbf7e7;
+  color: white;
   text-decoration: underline;
   text-underline-offset: 4px;
   font-size: 13px;
   margin-top: 15px;
 }
-.hero .durationEdit:hover:not(:disabled) {
-  color: white;
-}
+
 .durations {
   margin: 8px 0 0;
 }
@@ -797,7 +883,7 @@ select {
   border-top: 1px solid #c7e2d1;
   line-height: 1.6;
   overflow-wrap: anywhere;
-  color: #172c25;
+  color: var(--ink);
 }
 .record small {
   margin-bottom: 5px;

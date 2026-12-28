@@ -7,7 +7,6 @@ import {
   UserRound,
   Share2,
   MapPin,
-  Clock3,
   Shuffle,
   Plus,
   Check,
@@ -592,13 +591,13 @@ export default function Home() {
         <div className="wrap nav">
           <button className="brand" onClick={() => select()}>
             <svg width="37" height="37" viewBox="0 0 40 40">
-              <rect width="40" height="40" rx="12" fill="#094934" />
-              <g transform="rotate(41 20 20)" fill="#cdff56">
+              <rect width="40" height="40" rx="12" fill="#131d37" />
+              <g transform="rotate(41 20 20)" fill="#e5f740">
                 <circle cx="20" cy="20" r="13" />
                 <path
                   d="M10 10Q23 20 10 30M30 10Q17 20 30 30"
                   fill="none"
-                  stroke="#094934"
+                  stroke="#131d37"
                   strokeWidth="2.5"
                 />
               </g>
@@ -609,8 +608,12 @@ export default function Home() {
             {[CalendarDays, Users, History, Trophy].map((Icon, i) => (
               <button
                 key={i}
-                className={tab === i ? "active" : ""}
-                onClick={() => (i ? T(i) : select())}
+                aria-current={tab === i ? "page" : undefined}
+                onClick={() => {
+                  if (i) T(i);
+                  else select();
+                  window.scrollTo(0, 0);
+                }}
               >
                 <Icon />
                 {["Turnos", "Jugadores", "Historial", "Ranking"][i]}
@@ -747,12 +750,11 @@ export default function Home() {
                             ? "Cupo completo"
                             : "Inscripción abierta"}
                   </span>
-                  <h2>{dateLabel(event.date)}</h2>
+                  <h2>
+                    <span>{dateLabel(event.date)}</span>
+                    <span className="timeRange">{timeRange(event)}</span>
+                  </h2>
                   <div className="info">
-                    <span>
-                      <Clock3 />
-                      {timeRange(event)}
-                    </span>
                     <span>
                       <MapPin />
                       {event.club}

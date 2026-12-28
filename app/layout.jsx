@@ -1,3 +1,4 @@
+import "@fontsource/anton/latin-400.css";
 import "@fontsource-variable/manrope";
 import "./style.css";
 export const metadata = {

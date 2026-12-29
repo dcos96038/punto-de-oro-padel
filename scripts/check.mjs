@@ -58,6 +58,28 @@ try {
     page.on("pageerror", (e) => console.error(e));
     await page.goto("http://localhost:3134");
     await visible("Me anoto");
+    const origin = "http://localhost:3134";
+    const demo = (await (await page.request.get(origin + "/api")).json())
+      .events[0];
+    for (const id of [demo.id, "invalid"]) {
+      const response = await page.request.get(origin + "/?turno=" + id, {
+        headers: { "User-Agent": "WhatsApp/2.24.1" },
+      });
+      const head = (await response.text()).split("</head>")[0];
+      const imageUrl = head.match(/property="og:image" content="([^"]+)"/)?.[1];
+      assert.equal(
+        imageUrl,
+        origin + "/og" + (id === demo.id ? "?turno=" + id : ""),
+      );
+      assert.equal(head.includes(demo.club), id === demo.id);
+      assert.ok(!head.includes("Martín López"));
+      const png = await page.request.get(imageUrl);
+      assert.equal(png.headers()["content-type"], "image/png");
+      const bytes = await png.body();
+      assert.equal(bytes.readUInt32BE(16), 1200);
+      assert.equal(bytes.readUInt32BE(20), 630);
+      console.log("Preview verified", bytes.length);
+    }
     assert.ok(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );

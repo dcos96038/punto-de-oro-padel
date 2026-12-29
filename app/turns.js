@@ -107,3 +107,13 @@ export function courtState(event) {
   }
   return { current, waiting, games };
 }
+
+export function dateLabel(day) {
+  const d = new Date(day + "T12:00");
+  const label = d.toLocaleDateString("es-AR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return label[0].toUpperCase() + label.slice(1);
+}

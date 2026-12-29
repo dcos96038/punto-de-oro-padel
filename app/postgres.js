@@ -117,3 +117,14 @@ export async function transact(write, run) {
     client.release();
   }
 }
+
+export async function readPublicEvent(id) {
+  const { rows } = await connection().query(
+    `SELECT club, to_char(day,'YYYY-MM-DD') AS date, to_char(start_time,'HH24:MI') AS time, courts,
+       details->'duration' AS duration, details->'extraPair' AS "extraPair",
+       details->'cancelled' AS cancelled, details->'winners' IS NOT NULL AS winners
+     FROM ${schema}.events WHERE id=$1`,
+    [id],
+  );
+  return rows[0];
+}

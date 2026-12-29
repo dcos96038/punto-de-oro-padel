@@ -1,8 +1,14 @@
 const holes = [3, 5, 7, 7, 7, 5, 3];
 
-export default function Court() {
+export default function Court({ size }) {
   return (
-    <svg className="court" viewBox="0 0 350 310" aria-hidden="true">
+    <svg
+      width={size}
+      height={size && (size * 310) / 350}
+      className="court"
+      viewBox="0 0 350 310"
+      aria-hidden="true"
+    >
       <defs>
         <path
           id="paddle"

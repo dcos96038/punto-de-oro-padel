@@ -82,6 +82,53 @@ try {
     assert.ok(Math.abs(loadingBox.height - loadedBox.height) < 2);
     await page.emulateMedia({ reducedMotion: "no-preference" });
     const origin = "http://localhost:3134";
+    const loadingPage = await browser.newPage({ reducedMotion: "reduce" });
+    loadingPage.setDefaultTimeout(7000);
+    const { players } = await (await page.request.get(origin + "/api")).json();
+    for (const width of [375, 1350]) {
+      await loadingPage.setViewportSize({ width, height: 812 });
+      for (const [view, selector] of [
+        ["turnos", ".hero"],
+        ["jugadores", ".grid .row"],
+        ["historial", ".eventRow"],
+        ["ranking", ".ranking table"],
+        ["perfil", ".playerPanel"],
+      ]) {
+        const path =
+          view === "perfil" ? "/jugador/" + players[0].id : "/?vista=" + view;
+        const blocked = Promise.withResolvers();
+        await loadingPage.route("**/api", (route) => blocked.resolve(route), {
+          times: 1,
+        });
+        await loadingPage.goto(origin + path);
+        const route = await blocked.promise;
+        assert.equal(
+          await loadingPage.getByRole("status").textContent(),
+          "Cargando " + view + "…",
+        );
+        await loadingPage
+          .locator(".loadingView " + selector)
+          .first()
+          .waitFor();
+        const active = await loadingPage
+          .locator("nav [aria-current]")
+          .allTextContents();
+        assert.deepEqual(
+          active.map((label) => label.toLowerCase()),
+          view === "perfil" ? [] : [view],
+        );
+        assert.ok(
+          await loadingPage.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await route.continue();
+        await loadingPage
+          .locator(".loadingView")
+          .waitFor({ state: "detached" });
+      }
+    }
+    await loadingPage.close();
     const demo = (await (await page.request.get(origin + "/api")).json())
       .events[0];
     for (const id of [demo.id, "invalid"]) {

@@ -39,6 +39,7 @@ export async function generateMetadata({ searchParams }) {
   };
 }
 
-export default function Page() {
-  return <Home />;
+export default async function Page({ searchParams }) {
+  const { vista } = await searchParams;
+  return <Home initialView={Array.isArray(vista) ? vista[0] : vista} />;
 }

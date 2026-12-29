@@ -971,6 +971,58 @@ select {
   height: 40px;
   border-radius: 24px;
 }
+.loadingView .avatar {
+  border-radius: 50%;
+}
+.loadingLines {
+  display: grid;
+  flex: 1;
+  gap: 8px;
+}
+.loadingLines .placeholder {
+  width: min(72%, 180px);
+  height: 15px;
+}
+.loadingLines .placeholder + .placeholder {
+  width: min(90%, 260px);
+  height: 11px;
+}
+.loadingEvent,
+.loadingPlayer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.loadingEvent > .placeholder {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+}
+.loadingEvent .loadingLines .placeholder {
+  max-width: 400px;
+}
+.loadingView :is(th, td) > .placeholder {
+  margin: auto;
+  max-width: 44px;
+}
+.loadingView .playerPanel .placeholder {
+  background: #ffffff47;
+}
+.loadingView .levelCard > .placeholder:nth-child(2) {
+  background: #e5f74099;
+  width: 75%;
+  height: 42px;
+  margin: 12px 0;
+}
+.loadingView .playerStats .placeholder {
+  margin: auto;
+}
+.loadingView .playerStats .placeholder:first-child {
+  height: 30px;
+}
+.loadingView .sectionTitle {
+  margin-bottom: 20px;
+}
 .loadingTurn .details,
 .loadingTurn section {
   display: flex;
@@ -1011,7 +1063,7 @@ select {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .loadingTurn .placeholder {
+  .loadingView .placeholder {
     animation: loadingPulse 1s ease-in-out 300ms infinite alternate;
   }
 }

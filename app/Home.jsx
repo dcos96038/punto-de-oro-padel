@@ -49,6 +49,9 @@ import { Results, TurnSummary, reportFor } from "./LeagueView";
 import { FormatPicker, StartingCourts } from "./Formats";
 import { Access } from "./Access";
 import Court from "./Court";
+import LoadingView from "./LoadingView";
+
+const views = ["turnos", "jugadores", "historial", "ranking"];
 function Ranking({ players }) {
   const rows = ranking(players);
   if (!rows.length)
@@ -378,10 +381,10 @@ function Header({ tab = 0, navigate, children, loading = false }) {
   );
 }
 
-function InitialScreen({ error, profileId }) {
+function InitialScreen({ error, tab }) {
   return (
     <>
-      <Header loading />
+      <Header loading tab={tab} />
       <main className="wrap">
         {error ? (
           <section className="empty">
@@ -391,43 +394,18 @@ function InitialScreen({ error, profileId }) {
             </button>
           </section>
         ) : (
-          <>
-            <div className="heading">
-              <h1 role="status">
-                {profileId ? "Cargando perfil…" : "Cargando turnos…"}
-              </h1>
-            </div>
-            <div aria-hidden="true" className="loadingTurn">
-              <article className="hero">
-                <Court />
-                <div className="details">
-                  <span className="placeholder" />
-                  <span className="placeholder timePlaceholder" />
-                  <span className="placeholder" />
-                  <span className="placeholder" />
-                  <span className="placeholder actionPlaceholder" />
-                </div>
-              </article>
-              <div className="columns">
-                {[0, 1].map((i) => (
-                  <section key={i}>
-                    <span className="placeholder" />
-                    <span className="placeholder" />
-                    <span className="placeholder" />
-                  </section>
-                ))}
-              </div>
-            </div>
-          </>
+          <LoadingView view={views[tab] ?? "perfil"} />
         )}
       </main>
     </>
   );
 }
 
-export default function Home({ profileId }) {
+export default function Home({ profileId, initialView }) {
   const [data, set] = useState(null),
-    [tab, T] = useState(profileId ? -1 : 0),
+    [tab, T] = useState(
+      profileId ? -1 : Math.max(0, views.indexOf(initialView)),
+    ),
     [selected, S] = useState(""),
     [modal, M] = useState(""),
     [target, P] = useState(""),
@@ -538,10 +516,6 @@ export default function Home({ profileId }) {
     };
     const query = new URLSearchParams(location.search);
     S(query.get("turno") || "");
-    const view = ["turnos", "jugadores", "historial", "ranking"].indexOf(
-      query.get("vista"),
-    );
-    if (!profileId && view > 0) T(view);
     const checkLink = () =>
       read(new URLSearchParams(location.hash.slice(1)).get("reclamar"));
     checkLink();
@@ -559,7 +533,7 @@ export default function Home({ profileId }) {
       window.removeEventListener("hashchange", checkLink);
     };
   }, []);
-  if (!data) return <InitialScreen error={error} profileId={profileId} />;
+  if (!data) return <InitialScreen error={error} tab={tab} />;
   const { events, players, user } = data,
     admin = user === "admin",
     find = (id) => players.find((p) => p.id === id),
@@ -735,12 +709,7 @@ export default function Home({ profileId }) {
         tab={profileId ? -1 : tab}
         navigate={(i) => {
           if (profileId) {
-            location.assign(
-              i
-                ? "/?vista=" +
-                    ["turnos", "jugadores", "historial", "ranking"][i]
-                : "/",
-            );
+            location.assign(i ? "/?vista=" + views[i] : "/");
             return;
           }
           if (location.search.includes("vista="))

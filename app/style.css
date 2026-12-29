@@ -1100,15 +1100,6 @@ select {
   margin: 14px 0;
   overflow-wrap: anywhere;
 }
-.recap > small {
-  margin: 8px 0;
-  color: var(--green);
-}
-.recap .outline {
-  margin-top: 14px;
-  width: 100%;
-  text-align: center;
-}
 .scoreRow {
   justify-content: space-between;
 }
@@ -1328,4 +1319,183 @@ select {
 }
 .earnedCup .awardCup {
   width: 38px;
+}
+
+.turnSummary {
+  padding: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  box-shadow: 0 3px 0 var(--ink);
+  border: 2px solid var(--ink);
+}
+.reportBanner,
+.reportCounts,
+.reportGrid h3,
+.teamResult,
+.memberResult,
+.prizeGroup,
+.highlights > div {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.reportBanner {
+  justify-content: space-between;
+  background: linear-gradient(112deg, #14213f 38%, #194660);
+  padding: 24px 30px;
+  color: white;
+}
+.reportBanner h2 {
+  font-size: 30px;
+  color: var(--lime);
+  margin-bottom: 8px;
+  outline: none;
+}
+.reportBanner small {
+  color: #edf4ff;
+}
+.reportCounts {
+  gap: 0;
+}
+.reportCounts span {
+  text-align: center;
+  padding: 0 22px;
+  font-weight: 700;
+  font-size: 13px;
+}
+.reportCounts span + span {
+  border-left: 1px solid #ffffff40;
+}
+.reportCounts b,
+.winCount strong {
+  display: block;
+  font: italic 36px Anton;
+  color: var(--lime);
+}
+.reportGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 36px;
+  padding: 24px 30px;
+}
+.reportGrid h3 {
+  font-size: 17px;
+  margin-bottom: 14px;
+}
+.teamResult {
+  padding: 12px 10px;
+  border-bottom: 1px solid var(--line);
+  gap: 18px;
+}
+.teamResult.leading {
+  background: #eff8dc;
+  border-radius: 14px;
+  border-color: transparent;
+  margin-bottom: 5px;
+}
+.winCount {
+  text-align: center;
+  flex: 0 0 60px;
+}
+.winCount strong {
+  font-size: 26px;
+  color: var(--ink);
+}
+.winCount small {
+  margin-top: 0;
+  font-size: 11px;
+}
+.teamResult > div + div {
+  flex: 1;
+  min-width: 0;
+}
+.memberResult {
+  justify-content: space-between;
+  gap: 6px;
+}
+.memberResult + .memberResult {
+  margin-top: 8px;
+}
+.memberResult a {
+  text-align: left;
+  display: block;
+  min-width: 0;
+}
+.memberResult small {
+  white-space: nowrap;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.memberResult b {
+  display: inline-block;
+  min-width: 34px;
+  text-align: right;
+}
+.memberResult b:not(.danger) {
+  color: var(--green);
+}
+.prizeGroup {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+.prizeGroup .awardCup {
+  width: 72px;
+}
+.highlights {
+  margin-top: 16px;
+  background: #eff4fc;
+  border-radius: 12px;
+  padding: 15px;
+}
+.highlights > div + div {
+  margin-top: 12px;
+}
+.highlights svg {
+  color: #315cc7;
+}
+.turnSummary > .primary {
+  margin: 0 30px 24px;
+}
+@media (max-width: 760px) {
+  .reportBanner {
+    align-items: stretch;
+    flex-direction: column;
+    padding: 18px;
+  }
+  .reportBanner h2 {
+    font-size: 25px;
+  }
+  .reportCounts span {
+    flex: 1;
+  }
+  .reportCounts b {
+    font-size: 27px;
+  }
+  .reportGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+    padding: 18px 14px;
+  }
+  .teamResult {
+    padding: 10px 6px;
+    gap: 9px;
+  }
+  .winCount {
+    flex-basis: 48px;
+  }
+  .memberResult small {
+    font-size: 11px;
+  }
+  .memberResult b {
+    min-width: 26px;
+  }
+  .memberResult a {
+    font-size: 13px;
+  }
+  .turnSummary > .primary {
+    width: calc(100% - 28px);
+    margin: 0 14px 16px;
+    font-size: 13px;
+    padding: 0 6px;
+  }
 }

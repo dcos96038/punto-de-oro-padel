@@ -108,3 +108,36 @@ test("trophies preserve existing thresholds with platinum between gold and diamo
   );
   assert.equal(awardLevel("legend", 1), 4);
 });
+
+import { turnReport } from "./app/league.js";
+test("turn report counts games once and groups the actual award recipients at each level", () => {
+  const event = { ...turn, wins: [0, 5, 2] };
+  const { summaries } = league(players, [event]);
+  const result = turnReport(event, summaries.a);
+  assert.equal(result.matches, 7);
+  assert.deepEqual(
+    result.teams.map((t) => t[0].won),
+    [5, 2, 0],
+  );
+  assert.equal(result.awarded, 4);
+  assert.deepEqual(
+    result.prizes.map((p) => [p.key, p.level, p.players]),
+    [
+      ["king", 0, [3, 4]],
+      ["fire", 0, [3, 4]],
+    ],
+  );
+  const mixed = {
+    ...turn,
+    format: "mix",
+    pairs: pairs.slice(0, 2),
+    winners: [0, null, 1],
+  };
+  const report = turnReport(mixed, league(players, [mixed]).summaries.a);
+  assert.equal(report.matches, 2);
+  assert.deepEqual(
+    report.teams.map((t) => t.map((r) => r.won)),
+    [[2], [1], [1], [0]],
+  );
+  assert.equal(report.awarded, 0);
+});

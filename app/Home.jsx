@@ -45,7 +45,7 @@ import {
 } from "./league";
 import { PlayerView } from "./PlayerView";
 import { AwardCup } from "./AwardCup";
-import { Results, Summary } from "./LeagueView";
+import { Results, TurnSummary, reportFor } from "./LeagueView";
 import { FormatPicker, StartingCourts } from "./Formats";
 import { Access } from "./Access";
 import Court from "./Court";
@@ -437,6 +437,13 @@ export default function Home({ profileId }) {
     [copied, K] = useState(false),
     [mode, F] = useState("");
   const [now, setNow] = useState(Date.now);
+  const revealReport = useRef(false);
+  useEffect(() => {
+    if (!revealReport.current || modal) return;
+    revealReport.current = false;
+    document.getElementById("reportTitle")?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [modal, data, selected, tab]);
   function updateData(next) {
     setNow(next.serverNow ?? Date.now());
     set(next);
@@ -594,7 +601,8 @@ export default function Home({ profileId }) {
       : [];
   const manual = total > 0 && fixed.length * 2 === total;
   const joinTurn = () => (me && !partners.length ? send("join") : open("join"));
-  function select(id = "") {
+  function select(id = "", source = data) {
+    revealReport.current = Boolean(id && source.summaries[id]);
     S(id);
     history.replaceState(null, "", id ? "/?turno=" + id : "/");
     T(0);
@@ -628,7 +636,9 @@ export default function Home({ profileId }) {
           next.players.find((x) => x.id === next.user),
         );
       if (next.created) select(next.created);
-      if (["finish", "totals"].includes(action)) select(event.id);
+      if (["finish", "totals"].includes(action)) {
+        select(event.id, next);
+      }
       if (next.code) {
         C(next.code);
         open("code", find(fields.player));
@@ -656,35 +666,41 @@ export default function Home({ profileId }) {
   const names = (pair) => pair.map((id) => find(id).name).join(" + ");
   const inviteUrl = location.origin + "/#reclamar=" + code;
   const link = event ? location.origin + "/?turno=" + event.id : "";
-  const message = event
-    ? "🎾 " +
-      dateLabel(event.date) +
-      " · " +
-      timeRange(event) +
-      " · " +
-      event.club +
-      " · " +
-      event.courts +
-      (event.courts === 1 ? " cancha" : " canchas") +
-      " · " +
-      total / 2 +
-      " parejas · " +
-      total +
-      " jugadores · " +
-      formats[formatOf(event)] +
-      (ended
-        ? event.cancelled
-          ? " · Cancelado"
-          : " · Finalizado"
-        : event.pairs
-          ? " · " +
-            drawTitle(drawHistory(event).at(-1)) +
-            " n.º " +
-            drawHistory(event).length
-          : "") +
-      "\n" +
-      link
-    : "";
+  const report =
+    event && data.summaries[event.id]
+      ? reportFor(event, data.summaries[event.id], find, link)
+      : null;
+  const message = report
+    ? report.message
+    : event
+      ? "🎾 " +
+        dateLabel(event.date) +
+        " · " +
+        timeRange(event) +
+        " · " +
+        event.club +
+        " · " +
+        event.courts +
+        (event.courts === 1 ? " cancha" : " canchas") +
+        " · " +
+        total / 2 +
+        " parejas · " +
+        total +
+        " jugadores · " +
+        formats[formatOf(event)] +
+        (ended
+          ? event.cancelled
+            ? " · Cancelado"
+            : " · Finalizado"
+          : event.pairs
+            ? " · " +
+              drawTitle(drawHistory(event).at(-1)) +
+              " n.º " +
+              drawHistory(event).length
+            : "") +
+        "\n" +
+        link
+      : "";
   const submit = (label) => (
     <button className="primary" disabled={busy}>
       {label}
@@ -889,86 +905,91 @@ export default function Home({ profileId }) {
             </section>
           ) : (
             <>
-              <article className="hero">
-                <Court />
-                <div className="details">
-                  <span className="badge">
-                    <i />
-                    {event.cancelled
-                      ? "Cancelado"
-                      : ended
-                        ? "Finalizado"
-                        : event.pairs
-                          ? "Parejas sorteadas"
-                          : full
-                            ? "Cupo completo"
-                            : "Inscripción abierta"}
-                  </span>
-                  <h2>
-                    <span>{dateLabel(event.date)}</span>
-                    <span className="timeRange">{timeRange(event)}</span>
-                  </h2>
-                  <div className="info">
-                    <span>
-                      <MapPin />
-                      {event.club}
+              {report ? (
+                <TurnSummary report={report} event={event} find={find} />
+              ) : (
+                <article className="hero">
+                  <Court />
+                  <div className="details">
+                    <span className="badge">
+                      <i />
+                      {event.cancelled
+                        ? "Cancelado"
+                        : ended
+                          ? "Finalizado"
+                          : event.pairs
+                            ? "Parejas sorteadas"
+                            : full
+                              ? "Cupo completo"
+                              : "Inscripción abierta"}
                     </span>
-                  </div>
-                  <div className="capacity">
-                    <LayoutGrid />
-                    {event.courts} cancha{event.courts > 1 ? "s" : ""}
-                    <b>·</b>
-                    {total / 2} parejas<b>·</b>
-                    {total} jugadores
-                  </div>
-                  <div className="capacity">
-                    <Shuffle />
-                    {formats[formatOf(event)]}
-                  </div>
-                  {canChange && (
-                    <button
-                      className="durationEdit changeMode"
-                      onClick={() => open("format")}
-                    >
-                      Cambiar dinámica
-                    </button>
-                  )}
-                  {admin && !ended && (
-                    <button
-                      className="durationEdit"
-                      onClick={() => open("duration")}
-                    >
-                      Editar duración · {event.duration ?? defaultDuration} min
-                    </button>
-                  )}
-                  {!ended && !event.pairs && (
-                    <div className="cta">
-                      <button
-                        className="lime"
-                        disabled={full && !joined}
-                        onClick={() => (joined ? open("leave") : joinTurn())}
-                      >
-                        {joined ? <Check /> : <Plus />}
-                        {joined
-                          ? "Ya estoy anotado"
-                          : full
-                            ? "Turno completo"
-                            : admin
-                              ? "Anotar jugador"
-                              : "Me anoto"}
-                      </button>
-                      {!full && (
-                        <strong>
-                          {total - count}{" "}
-                          {total - count === 1
-                            ? "lugar libre"
-                            : "lugares libres"}
-                        </strong>
-                      )}
+                    <h2>
+                      <span>{dateLabel(event.date)}</span>
+                      <span className="timeRange">{timeRange(event)}</span>
+                    </h2>
+                    <div className="info">
+                      <span>
+                        <MapPin />
+                        {event.club}
+                      </span>
                     </div>
-                  )}
-                </div>
-              </article>
+                    <div className="capacity">
+                      <LayoutGrid />
+                      {event.courts} cancha{event.courts > 1 ? "s" : ""}
+                      <b>·</b>
+                      {total / 2} parejas<b>·</b>
+                      {total} jugadores
+                    </div>
+                    <div className="capacity">
+                      <Shuffle />
+                      {formats[formatOf(event)]}
+                    </div>
+                    {canChange && (
+                      <button
+                        className="durationEdit changeMode"
+                        onClick={() => open("format")}
+                      >
+                        Cambiar dinámica
+                      </button>
+                    )}
+                    {admin && !ended && (
+                      <button
+                        className="durationEdit"
+                        onClick={() => open("duration")}
+                      >
+                        Editar duración · {event.duration ?? defaultDuration}{" "}
+                        min
+                      </button>
+                    )}
+                    {!ended && !event.pairs && (
+                      <div className="cta">
+                        <button
+                          className="lime"
+                          disabled={full && !joined}
+                          onClick={() => (joined ? open("leave") : joinTurn())}
+                        >
+                          {joined ? <Check /> : <Plus />}
+                          {joined
+                            ? "Ya estoy anotado"
+                            : full
+                              ? "Turno completo"
+                              : admin
+                                ? "Anotar jugador"
+                                : "Me anoto"}
+                        </button>
+                        {!full && (
+                          <strong>
+                            {total - count}{" "}
+                            {total - count === 1
+                              ? "lugar libre"
+                              : "lugares libres"}
+                          </strong>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              )}
               <div className="columns">
                 <section>
                   <div className="sectionTitle">
@@ -1031,14 +1052,6 @@ export default function Home({ profileId }) {
                     !event.winners &&
                     !event.wins && <p>Resultados pendientes</p>}
                   <DrawLog event={event} names={names} />
-                  {data.summaries[event.id] && (
-                    <Summary
-                      rows={data.summaries[event.id]}
-                      event={event}
-                      find={find}
-                      link={link}
-                    />
-                  )}
                   {stay && usesRecordedGames(event) && (
                     <details className="round">
                       <summary>Partidos registrados</summary>

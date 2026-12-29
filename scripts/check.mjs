@@ -423,6 +423,50 @@ try {
     assert.equal((await read()).summaries[rotation], undefined);
     await click("Guardar resultados");
     await visible("Resumen del turno");
+    await page.locator("#reportTitle:focus").waitFor();
+    assert.deepEqual(await page.locator(".winCount strong").allTextContents(), [
+      "5",
+      "2",
+      "0",
+    ]);
+    assert.deepEqual(await page.locator(".reportCounts b").allTextContents(), [
+      "7",
+      "4",
+    ]);
+    assert.equal(await page.locator(".prizeGroup").count(), 2);
+    assert.ok(
+      await page
+        .locator(".turnSummary")
+        .evaluate(
+          (el) =>
+            el.getBoundingClientRect().top >= 0 &&
+            el.getBoundingClientRect().top < innerHeight,
+        ),
+    );
+    const sharedReport = new URL(
+      await page
+        .getByRole("link", { name: "Compartir resumen por WhatsApp" })
+        .getAttribute("href"),
+    ).searchParams.get("text");
+    assert.ok(
+      sharedReport.includes("Imparable · Bronce") &&
+        sharedReport.includes("5 victorias") &&
+        sharedReport.endsWith(page.url()),
+    );
+    await click("Historial");
+    await page
+      .locator(".eventRow")
+      .filter({ hasText: "Rotation Club" })
+      .click();
+    await page.locator("#reportTitle:focus").waitFor();
+    assert.equal(await page.locator(".prizeGroup").count(), 2);
+    if (process.env.REPORT_CAPTURE) {
+      await page.setViewportSize({ width: 390, height: 1550 });
+      await page
+        .locator(".turnSummary")
+        .screenshot({ path: process.env.REPORT_CAPTURE });
+      await page.setViewportSize({ width: 390, height: 844 });
+    }
     assert.equal((await totals([1, 2, 3])).status(), 400);
     const first = (await read()).players.find((p) => p.id === player);
     assert.equal(first.badges.fire, 1);
@@ -518,6 +562,18 @@ try {
     await page.locator("#wins" + winnerIndex).fill("1");
     await click("Guardar resultados");
     await page.locator("dialog").waitFor({ state: "detached" });
+    await page.locator("#reportTitle:focus").waitFor();
+    assert.deepEqual(await page.locator(".reportCounts b").allTextContents(), [
+      "3",
+      "2",
+    ]);
+    assert.equal(
+      await page
+        .locator(".prizeGroup")
+        .filter({ hasText: "Imparable" })
+        .count(),
+      0,
+    );
     const final = await read();
     assert.equal(
       final.players.find((p) => p.id === first.id).badges.fire,

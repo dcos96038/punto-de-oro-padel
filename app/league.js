@@ -270,3 +270,36 @@ export const signed = (n) => (n > 0 ? "+" + n : String(n));
 export function playerPath(id) {
   return "/jugador/" + encodeURIComponent(id);
 }
+
+// Each match credits two players. Fixed partners share one result, even if
+// their individual Elo or award histories differ.
+export function turnReport(event, rows) {
+  const mixed = formatOf(event) === "mix";
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const teams = (mixed ? rows.map((r) => [r.id]) : event.pairs)
+    .map((ids) => ids.map((id) => byId.get(id)).filter(Boolean))
+    .filter((team) => team.length)
+    .sort((a, b) => b[0].won - a[0].won);
+  const prizes = new Map();
+  let awarded = 0;
+  for (const row of rows) {
+    for (const key of row.badges) {
+      const level = row.levels[key];
+      const id = key + "-" + level;
+      if (!prizes.has(id)) prizes.set(id, { id, key, level, players: [] });
+      prizes.get(id).players.push(row.id);
+      awarded++;
+    }
+  }
+  const best = Math.max(0, ...rows.map((r) => r.delta));
+  return {
+    mixed,
+    teams,
+    awarded,
+    prizes: [...prizes.values()],
+    matches: rows.reduce((sum, r) => sum + r.won, 0) / 2,
+    best,
+    top: rows.filter((r) => best > 0 && r.delta === best),
+    promotions: rows.filter((r) => r.promotion),
+  };
+}

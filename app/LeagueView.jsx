@@ -1,62 +1,182 @@
 import { useState } from "react";
+import { Trophy, Share2, TrendingUp } from "lucide-react";
 import { AwardCup } from "./AwardCup";
-import { awards, league, totals, signed, playerPath, tiers } from "./league";
-import { dateLabel, formatOf, schedule } from "./turns";
+import {
+  awards,
+  league,
+  totals,
+  signed,
+  playerPath,
+  tiers,
+  turnReport,
+} from "./league";
+import { dateLabel, formatOf, formats, schedule, timeRange } from "./turns";
 
-const badgeName = (k) => awards[k].slice(0, 2).join(" ");
-export function Summary({ rows, event, find, link }) {
-  const best = Math.max(...rows.map((r) => r.delta));
-  const top = rows.filter((r) => r.delta === best).map((r) => find(r.id).name);
-  const leaders = rows.filter((r) => r.badges.includes("king"));
-  const headlines = [
-    leaders.length
-      ? "👑 Reyes de la cancha · " +
-        leaders.map((r) => find(r.id).name).join(" + ") +
-        " · " +
-        leaders[0].won +
-        " victorias"
-      : null,
-    best > 0
-      ? "🚀 Mayor subida · " + top.join(", ") + " (+" + best + " Elo)"
-      : null,
-    ...rows
-      .filter((r) => r.promotion)
-      .map((r) => "↑ " + find(r.id).name + " ascendió a " + r.promotion),
-  ].filter(Boolean);
+const wins = (n) => n + (n === 1 ? " victoria" : " victorias");
+const prizeName = (prize) =>
+  awards[prize.key][1] + " · " + tiers[prize.level].name;
+
+export function reportFor(event, rows, find, link) {
+  const report = turnReport(event, rows);
+  const names = (ids) => ids.map((id) => find(id).name).join(", ");
+  const highlights = [
+    ...(report.best
+      ? [names(report.top.map((r) => r.id)) + " (+" + report.best + " Elo)"]
+      : []),
+    ...report.promotions.map(
+      (r) => find(r.id).name + " ascendió a " + r.promotion,
+    ),
+  ];
   const message = [
     "🎾 Punto de Oro · " + dateLabel(event.date) + " · " + event.club,
-    ...headlines,
-    ...rows.map(
-      (r) =>
-        find(r.id).name +
+    formats[formatOf(event)] +
+      " · " +
+      report.matches +
+      (report.matches === 1 ? " partido" : " partidos"),
+    "",
+    ...report.teams.map(
+      (team) =>
+        team
+          .map((r) => find(r.id).name + " (" + signed(r.delta) + " Elo)")
+          .join(" + ") +
         " · " +
-        r.won +
-        " PG · " +
-        signed(r.delta) +
-        " Elo " +
-        r.badges.map(badgeName).join(" "),
+        wins(team[0].won),
+    ),
+    "",
+    ...highlights.map(
+      (text, i) =>
+        (i === 0 && report.best ? "📈 Mayor subida · " : "↑ ") + text,
+    ),
+    ...report.prizes.map(
+      (prize) => "🏆 " + prizeName(prize) + " · " + names(prize.players),
     ),
     link,
   ].join("\n");
+  return { ...report, highlights, message };
+}
+
+export function TurnSummary({ report, event, find }) {
+  const { teams, matches, prizes, awarded, highlights, best, mixed, message } =
+    report;
+  return (
+    <section className="turnSummary" aria-labelledby="reportTitle">
+      <div className="reportBanner">
+        <div>
+          <h2 id="reportTitle" tabIndex={-1}>
+            Resumen del turno
+          </h2>
+          <small>
+            {event.club} · {dateLabel(event.date)} · {timeRange(event)}
+          </small>
+          <small>
+            {formats[formatOf(event)]} · {event.courts}{" "}
+            {event.courts === 1 ? "cancha" : "canchas"}
+          </small>
+        </div>
+        <div className="reportCounts">
+          <span>
+            <b>{matches}</b>
+            {matches === 1 ? "Partido" : "Partidos"}
+          </span>
+          <span>
+            <b>{awarded}</b>
+            {awarded === 1 ? "Insignia" : "Insignias"}
+          </span>
+        </div>
+      </div>
+      <div className="reportGrid">
+        <div>
+          <h3>
+            <Trophy />
+            {mixed ? "Victorias por jugador" : "Victorias por pareja"}
+          </h3>
+          {teams.map((team) => (
+            <div
+              className={
+                "teamResult" +
+                (team[0].won === teams[0][0].won ? " leading" : "")
+              }
+              key={team[0].id}
+            >
+              <div className="winCount">
+                <strong>{team[0].won}</strong>
+                <small>{team[0].won === 1 ? "victoria" : "victorias"}</small>
+              </div>
+              <div>
+                {team.map((r) => (
+                  <div className="memberResult" key={r.id}>
+                    <a href={playerPath(r.id)}>{find(r.id).name}</a>
+                    <small>
+                      {r.elo} Elo{" "}
+                      <b className={r.delta < 0 ? "danger" : ""}>
+                        {signed(r.delta)}
+                      </b>
+                    </small>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+        <div>
+          <h3>Insignias entregadas</h3>
+          {prizes.length === 0 && (
+            <p>En este turno no se entregaron insignias.</p>
+          )}
+          {prizes.map((prize) => (
+            <div className="prizeGroup" key={prize.id}>
+              <AwardCup award={prize.key} level={prize.level} />
+              <div>
+                <strong>{prizeName(prize)}</strong>
+                <small>
+                  {prize.players.map((id) => find(id).name).join(", ")}
+                </small>
+              </div>
+            </div>
+          ))}
+          {highlights.length > 0 && (
+            <div className="highlights">
+              {highlights.map((text, i) => (
+                <div key={i}>
+                  <TrendingUp />
+                  <div>
+                    <strong>
+                      {i === 0 && best ? "Mayor subida" : "Ascenso"}
+                    </strong>
+                    <small>{text}</small>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+      <a
+        className="primary"
+        href={"https://wa.me/?text=" + encodeURIComponent(message)}
+        target="_blank"
+        rel="noreferrer"
+      >
+        <Share2 />
+        Compartir resumen por WhatsApp
+      </a>
+    </section>
+  );
+}
+function Preview({ rows, find }) {
   return (
     <div className="recap">
-      <h3>{link ? "Resumen del turno" : "Vista previa del cierre"}</h3>
-      {headlines.map((line, i) => (
-        <small key={i}>{line}</small>
-      ))}
+      <h3>Vista previa del cierre</h3>
       {rows
         .toSorted((a, b) => b.won - a.won)
         .map((r) => (
           <div className="scoreRow" key={r.id}>
             <span>
-              {link ? (
-                <a href={playerPath(r.id)}>{find(r.id).name}</a>
-              ) : (
-                find(r.id).name
-              )}
+              {find(r.id).name}
               <small>
-                {r.won} PG · {r.elo} Elo
+                {wins(r.won)} · {r.elo} Elo
               </small>
+              {r.promotion && <small>Ascenso a {r.promotion}</small>}
               {r.badges.map((k) => (
                 <small className="earnedCup" key={k}>
                   <AwardCup level={r.levels[k]} award={k} />
@@ -67,20 +187,9 @@ export function Summary({ rows, event, find, link }) {
             <b className={r.delta < 0 ? "danger" : ""}>{signed(r.delta)}</b>
           </div>
         ))}
-      {link && (
-        <a
-          className="outline"
-          href={"https://wa.me/?text=" + encodeURIComponent(message)}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Compartir resumen por WhatsApp
-        </a>
-      )}
     </div>
   );
 }
-
 export function Results({ event, events, players, find, names, busy, save }) {
   const stay = formatOf(event) === "stay";
   const rounds = stay ? [] : schedule(event);
@@ -199,7 +308,7 @@ export function Results({ event, events, players, find, names, busy, save }) {
           ))}
         </>
       )}
-      {preview && <Summary rows={preview} event={event} find={find} />}
+      {preview && <Preview rows={preview} find={find} />}
       <button className="primary" disabled={busy || !valid}>
         Guardar resultados
       </button>

@@ -25,7 +25,7 @@ Con **Armar pareja** se pueden unir dos jugadores disponibles. Con el cupo compl
 
 El administrador puede cambiar la dinámica antes de registrar resultados, sin alterar el sorteo inicial.
 
-Al terminar, el administrador abre Cargar resultados, revisa el cambio de Elo y las insignias en la vista previa y pulsa Guardar resultados. El resumen público se puede compartir por WhatsApp. Corregir resultados reemplaza la carga y recalcula los turnos posteriores.
+Al terminar, el administrador abre Cargar resultados, revisa el cambio de Elo y las insignias en la vista previa y pulsa Guardar resultados. El resumen aparece al guardar y al abrir el turno desde Historial. Incluye partidos jugados, victorias por pareja (por jugador con parejas cambiantes), variaciones de Elo, ascensos e insignias agrupadas por nivel y destinatario. Se puede compartir por WhatsApp. Corregir resultados reemplaza la carga y recalcula los turnos posteriores.
 
 - **El ganador se queda** es el formato predeterminado. Cargar el total de victorias por pareja. Con rotación se compara la posición de cada pareja frente a las demás y se premia la diferencia de victorias. El cero cuenta como participación. No se estiman derrotas y se oculta el porcentaje si el historial está incompleto. Sin espera, las revanchas se calculan contra la otra pareja de la cancha. Los turnos anteriores conservan los cruces registrados mientras coincidan con los totales.
 - **Rondas fijas** conserva el formato anterior. Con una pareja adicional se enfrentan todas contra todas y cada pareja descansa una ronda. Sin pareja adicional hay un partido por cancha.

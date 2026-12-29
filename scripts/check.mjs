@@ -351,7 +351,10 @@ try {
       page.request.post("http://localhost:3134/api", {
         data: { event: rotation, ...data },
       });
-    for (const p of after.players.slice(0, 6))
+    for (const p of [
+      ...after.players.slice(0, 5),
+      after.players.find((p) => p.id === player),
+    ])
       assert.ok((await adminPost({ action: "join", player: p.id })).ok());
     assert.equal(
       (
@@ -362,45 +365,16 @@ try {
     await page.reload();
     await click("Sortear parejas");
     await visible("En espera");
-    const waiting = await page.locator(".waiting div").innerText();
-    const original = await page.locator(".liveCourt div").allInnerTexts();
     const drawn = (await read()).events.find((e) => e.id === rotation);
-    await click("Resultado · Cancha 1");
-    await page.locator("input[name=winner]").first().check();
-    await click("Guardar partido");
-    await visible("Partidos jugados (1)");
-    assert.deepEqual(await page.locator(".liveCourt div").allInnerTexts(), [
-      original[0],
-      waiting,
-    ]);
-    assert.equal(await page.locator(".waiting div").innerText(), original[1]);
-    assert.equal(
-      (
-        await adminPost({
-          action: "game",
-          court: 0,
-          winner: 0,
-          revision: 0,
-          pairs: drawn.pairs,
-        })
-      ).status(),
-      400,
-    );
-    assert.equal((await adminPost({ action: "draw" })).status(), 400);
-    assert.equal(
-      (await adminPost({ action: "format", format: "mix" })).status(),
-      400,
-    );
-    await click("Finalizar turno");
-    await click("Confirmar");
-    await visible("Turno finalizado");
-    await click("Deshacer último resultado");
-    await click("Confirmar");
-    await visible("En espera");
-    assert.deepEqual(
-      await page.locator(".liveCourt div").allInnerTexts(),
-      original,
-    );
+    const totals = (wins) =>
+      adminPost({ action: "totals", wins, revision: 0, pairs: drawn.pairs });
+    for (const invalid of [
+      [0, 0, 0],
+      [1, 0],
+      [1, -1, 2],
+      [1, 0.5, 3],
+    ])
+      assert.equal((await totals(invalid)).status(), 400);
     await click("Cambiar dinámica");
     await page.selectOption('select[name="format"]', "mix");
     await click("Guardar dinámica");
@@ -411,9 +385,10 @@ try {
     await visible("Rondas fijas");
     await visible("Ronda 3");
     assert.equal(await page.locator(".round").count(), 3);
-    console.log(
-      "Winner stays, rotation, stale submissions, undo and format changes verified",
-    );
+    await click("Cambiar dinámica");
+    await page.selectOption('select[name="format"]', "stay");
+    await click("Guardar dinámica");
+    await visible("En espera");
     // Advance the isolated test fixtures past their end without waiting in real time.
     const db = new DatabaseSync(file);
     const state = JSON.parse(db.prepare("SELECT state FROM club").get().state);
@@ -438,18 +413,72 @@ try {
       "Public redraw log, duration editing, expired signups and history verified",
     );
     await click("Cargar resultados");
-    await page.locator('select[name="0"]').selectOption("1");
+    const winnerIndex = drawn.pairs.findIndex((pair) => pair.includes(player));
+    await page.locator("#wins" + winnerIndex).fill("5");
+    await page.locator("#wins" + ((winnerIndex + 1) % 3)).fill("2");
+    await visible("Vista previa del cierre");
+    assert.equal((await read()).summaries[rotation], undefined);
     await click("Guardar resultados");
-    await visible("Turno finalizado");
+    await visible("Resumen del turno");
+    assert.equal((await totals([1, 2, 3])).status(), 400);
+    const first = (await read()).players.find((p) => p.id === player);
+    assert.equal(first.badges.fire, 1);
+    assert.equal(first.badges.king, 1);
+    await recipient.setViewportSize({ width: 375, height: 800 });
+    await recipient.goto("http://localhost:3134/?turno=" + rotation);
+    await recipient.getByText("Resumen del turno").waitFor({ timeout: 5000 });
+    assert.ok(
+      await recipient.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    await recipient.locator("button.account").click();
+    await recipient
+      .locator("button.medal")
+      .filter({ hasText: "Imparable" })
+      .click({ timeout: 5000 });
+    await recipient.getByRole("button", { name: "Guardar insignias" }).click();
+    await recipient
+      .locator("dialog")
+      .waitFor({ state: "detached", timeout: 5000 });
+    assert.deepEqual(
+      (await read()).players.find((p) => p.id === player).featured,
+      first.featured.filter((k) => k !== "fire"),
+    );
+    assert.equal(
+      (
+        await recipient.request.post("http://localhost:3134/api", {
+          data: { action: "featureBadges", keys: ["legend"] },
+        })
+      ).status(),
+      400,
+    );
+    console.log(
+      "Mobile recap, featured badges and locked award validation verified",
+    );
+    await click("Corregir resultados");
+    await page.locator("#wins" + winnerIndex).fill("1");
+    await click("Guardar resultados");
+    await page.locator("dialog").waitFor({ state: "detached" });
     const final = await read();
     assert.equal(
+      final.players.find((p) => p.id === first.id).badges.fire,
+      undefined,
+    );
+    assert.equal(
       final.players.reduce((sum, p) => sum + p.won, 0),
-      6,
+      10,
     );
     assert.equal(
       final.players.reduce((sum, p) => sum + p.lost, 0),
-      6,
+      4,
     );
+    await click("Ranking");
+    await page
+      .locator(".ranking button")
+      .filter({ hasText: first.name })
+      .first()
+      .click();
+    await visible("Vitrina de insignias");
+    await click("Cerrar");
     console.log(
       "Guest signup, account, admin signup, draw and corrected results verified",
     );

@@ -1038,3 +1038,110 @@ select {
   min-height: 36px;
   font-weight: 700;
 }
+
+.levelCard {
+  background: var(--ink);
+  border-radius: 16px;
+  padding: 18px;
+  color: white;
+}
+.levelCard strong {
+  display: block;
+  font-size: 26px;
+  color: var(--lime);
+}
+.levelCard small {
+  color: #f1f2ff;
+}
+.levelCard progress {
+  width: 100%;
+  accent-color: var(--lime);
+  height: 10px;
+  margin-top: 12px;
+}
+.medal,
+.scoreRow,
+.counter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+  font-weight: 750;
+  font-size: 14px;
+}
+.medal {
+  text-align: left;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 10px 6px;
+}
+.medal span:first-child {
+  font-size: 22px;
+}
+.medal[aria-pressed="true"] {
+  background: #e6f6ed;
+  border-radius: 10px;
+}
+.medal[aria-pressed="true"]::after {
+  content: "✓";
+  margin-left: auto;
+  color: var(--green);
+}
+.locked {
+  color: var(--muted);
+}
+.locked span:first-child {
+  filter: grayscale(1);
+  opacity: 0.55;
+}
+.counter {
+  gap: 5px;
+  padding: 0 0 10px;
+}
+.counter label {
+  flex: 1;
+}
+.counter input {
+  width: 52px;
+  text-align: center;
+  appearance: textfield;
+  padding: 0;
+}
+.counter input::-webkit-inner-spin-button {
+  appearance: none;
+}
+.counter button {
+  width: 36px;
+  height: 40px;
+  background: #edf3ed;
+  border-radius: 10px;
+  font-size: 21px;
+}
+.recap {
+  background: #f4f7ef;
+  padding: 16px;
+  border-radius: 14px;
+  margin: 14px 0;
+  overflow-wrap: anywhere;
+}
+.recap > small {
+  margin: 8px 0;
+  color: var(--green);
+}
+.recap .outline {
+  margin-top: 14px;
+  width: 100%;
+  text-align: center;
+}
+.scoreRow {
+  justify-content: space-between;
+}
+.scoreRow b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.scoreRow b:not(.danger) {
+  color: var(--green);
+}

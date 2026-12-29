@@ -18,7 +18,8 @@ import {
   timingSafeEqual,
 } from "node:crypto";
 import { mkdirSync } from "node:fs";
-import { draw, stats } from "../game";
+import { league } from "../league";
+import { draw } from "../game";
 const id = randomUUID;
 const token = () => randomBytes(24).toString("hex");
 function initial() {
@@ -273,6 +274,24 @@ async function apply(s, b, ctx) {
     return;
   }
   check(!ctx.pendingGoogle, "Completa tu perfil primero.");
+  if (action === "featureBadges") {
+    check(
+      me &&
+        Array.isArray(b.keys) &&
+        b.keys.length <= 3 &&
+        new Set(b.keys).size === b.keys.length,
+    );
+    const profile = league(s.players, s.events).players.find(
+      (p) => p.id === me.id,
+    );
+    check(
+      b.keys.every(
+        (k) => typeof k === "string" && Object.hasOwn(profile.badges, k),
+      ),
+    );
+    me.featured = b.keys;
+    return;
+  }
   if (action === "edit") {
     check(player && (admin || player === me));
     profile(s, b, player);
@@ -409,40 +428,26 @@ async function apply(s, b, ctx) {
       );
       event.format = b.format;
       return;
-    case "game":
-    case "undoGame":
-    case "endGames": {
+    case "totals":
       check(
-        event?.pairs && !event.cancelled && formatOf(event) === "stay",
-        "Este turno no admite partidos libres.",
-      );
-      event.games ??= [];
-      check(
-        b.revision === (event.revision ?? 0) &&
+        event?.pairs &&
+          !event.cancelled &&
+          formatOf(event) === "stay" &&
+          b.revision === (event.revision ?? 0) &&
           JSON.stringify(event.pairs) === JSON.stringify(b.pairs),
-        "Los partidos cambiaron. Actualiza la página.",
+        "El turno cambió. Actualiza la página.",
       );
-      if (action === "game") {
-        check(
-          !event.winners &&
-            Number.isInteger(b.court) &&
-            b.court >= 0 &&
-            b.court < event.courts &&
-            [0, 1].includes(b.winner),
-          "Selecciona una pareja ganadora.",
-        );
-        event.games.push({ court: b.court, winner: b.winner });
-      } else if (action === "undoGame") {
-        check(event.games.length > 0);
-        event.games.pop();
-        delete event.winners;
-      } else {
-        check(!event.winners && event.games.length > 0);
-        event.winners = event.games.map((game) => game.winner);
-      }
+      check(
+        Array.isArray(b.wins) &&
+          b.wins.length === event.pairs.length &&
+          b.wins.every((n) => Number.isInteger(n) && n >= 0 && n <= 999) &&
+          b.wins.some(Boolean),
+        "Indica las victorias de cada pareja y al menos una victoria en total.",
+      );
+      event.wins = b.wins;
+      delete event.winners;
       event.revision = (event.revision ?? 0) + 1;
       return;
-    }
     case "duration":
       check(event && !closed(event), "El turno ya está cerrado.");
       event.duration = duration(b.duration);
@@ -492,6 +497,7 @@ async function apply(s, b, ctx) {
       check(
         event?.pairs &&
           formatOf(event) !== "stay" &&
+          (b.revision ?? 0) === (event.revision ?? 0) &&
           formatOf(event) === (b.format ?? "rounds") &&
           !event.cancelled &&
           JSON.stringify(event.pairs) === JSON.stringify(b.pairs),
@@ -501,15 +507,11 @@ async function apply(s, b, ctx) {
         Array.isArray(b.winners) &&
           b.winners.length === event.courts * schedule(event).length &&
           b.winners.some((x) => x != null) &&
-          b.winners.every(
-            (x) =>
-              x === 0 ||
-              x === 1 ||
-              ((event.extraPair || formatOf(event) === "mix") && x === null),
-          ),
+          b.winners.every((x) => x === 0 || x === 1 || x === null),
         "Selecciona el resultado de al menos un partido.",
       );
       event.winners = b.winners;
+      event.revision = (event.revision ?? 0) + 1;
       return;
     default:
       throw new InputError("Acción desconocida.");
@@ -557,16 +559,20 @@ async function respond(req, b, s, identity) {
       if (v.expires < Date.now()) delete s.sessions[key];
     extra = await apply(s, b, ctx);
   }
-  const players = s.players.map(({ id, name, side, username, authId }) => ({
-    id,
-    name,
-    side,
-    account: !!(username || authId),
-    ...stats(id, s.events),
-  }));
+  const { players, summaries } = league(
+    s.players.map(({ id, name, side, username, authId, featured }) => ({
+      id,
+      name,
+      side,
+      account: !!(username || authId),
+      featured,
+    })),
+    s.events,
+  );
   const response = NextResponse.json(
     {
       players,
+      summaries,
       serverNow: Date.now(),
       events: s.events
         .map(({ requests, ...event }) => ({

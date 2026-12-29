@@ -97,17 +97,36 @@ try {
   const draw = await admin({ action: "draw" });
   const pairs = draw.data.events[0].pairs;
   const game = await admin({
-    action: "game",
+    action: "totals",
     pairs,
     revision: 0,
-    court: 0,
-    winner: 1,
+    wins: [0, 1],
   });
   assert.equal(game.status, 200);
   const persisted = await api();
   assert.equal(persisted.data.players.filter((p) => p.won === 1).length, 2);
   assert.equal(persisted.data.players.filter((p) => p.lost === 1).length, 2);
   assert.equal(persisted.data.events[0].draws.length, 1);
+  for (const p of persisted.data.players) {
+    assert.equal(p.elo, p.won ? 816 : 784);
+    assert.equal(p.badges.king, p.won ? 1 : undefined);
+  }
+  const corrected = await admin({
+    action: "totals",
+    pairs,
+    revision: 1,
+    wins: [5, 0],
+  });
+  assert.equal(corrected.status, 200);
+  const replay = await api();
+  assert.deepEqual(replay.data.events[0].wins, [5, 0]);
+  for (const p of replay.data.players) {
+    const won = pairs[0].includes(p.id);
+    assert.equal(p.elo, won ? 840 : 760);
+    assert.equal(p.badges.king, won ? 1 : undefined);
+    assert.equal(p.badges.fire, won ? 1 : undefined);
+  }
+  console.log("Neon verified Elo, corrections and badges after reload");
   const invite = await admin({ action: "invite", player: players[0].id });
   const account = await api({
     action: "register",

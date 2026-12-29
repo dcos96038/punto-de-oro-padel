@@ -9,7 +9,7 @@ Aplicación de Next.js para organizar turnos de un grupo de pádel. Usa Node.js 
 3. Configurar `BETTER_AUTH_URL=http://localhost:3000` y una clave aleatoria `BETTER_AUTH_SECRET` en `.env.local` (generar con `openssl rand -hex 32`). Ejecutar `node --env-file=.env.local scripts/auth-migrate.mjs` antes del primer inicio. Ejecutar `npm run dev` y abrir http://localhost:3000.
 4. Iniciar sesión como `admin` con la contraseña configurada. El menú Administrador permite quitar los ejemplos. El botón Nuevo turno publica el turno en la página. Compartir permite copiar el enlace o abrir WhatsApp para enviar el anuncio.
 
-Los horarios son de Argentina. Elegir Hoy, Mañana o una fecha manual. Cada cancha admite dos parejas y el turno puede incluir una pareja adicional. Con el cupo completo el administrador puede sortear las parejas, repetir el sorteo o deshacerlo para cambiar la lista. El ranking individual se ordena por victorias y luego por porcentaje de victorias. Los descansos y partidos sin resultado no cuentan.
+Los horarios son de Argentina. Elegir Hoy, Mañana o una fecha manual. Cada cancha admite dos parejas y el turno puede incluir una pareja adicional. Con el cupo completo el administrador puede sortear las parejas, repetir el sorteo o deshacerlo para cambiar la lista. El ranking individual se actualiza al guardar los resultados del turno. Los descansos y cruces sin resultado no cuentan.
 
 Un invitado conserva acceso por 30 días en su navegador y puede registrarse desde su perfil. Para recuperar un perfil sin cuenta o vincular uno creado manualmente, el administrador abre Jugadores, selecciona el perfil y pulsa Generar enlace de invitación y luego Compartir por WhatsApp. Enviar únicamente al jugador en un chat privado. El enlace permite elegir usuario y contraseña. Vence a las 24 horas o al generar otra invitación y solo se consume cuando el registro se completa. También se puede usar el código desde Reclamar este perfil. No hay recuperación por correo.
 
@@ -25,9 +25,19 @@ Con **Armar pareja** se pueden unir dos jugadores disponibles. Con el cupo compl
 
 El administrador puede cambiar la dinámica antes de registrar resultados, sin alterar el sorteo inicial.
 
-- **El ganador se queda** es el formato predeterminado para turnos nuevos. Registrar los resultados por cancha en el orden en que terminan los partidos. La pareja en espera entra en lugar de la perdedora, que pasa a esperar. Sin suplentes hay revancha. Cada resultado actualiza el ranking. Deshacer el último resultado restaura la posición anterior. Finalizar turno cierra la carga.
+Al terminar, el administrador abre Cargar resultados, revisa el cambio de Elo y las insignias en la vista previa y pulsa Guardar resultados. El resumen público se puede compartir por WhatsApp. Corregir resultados reemplaza la carga y recalcula los turnos posteriores.
+
+- **El ganador se queda** es el formato predeterminado. Cargar el total de victorias por pareja. Con rotación se compara la posición de cada pareja frente a las demás y se premia la diferencia de victorias. El cero cuenta como participación. No se estiman derrotas y se oculta el porcentaje si el historial está incompleto. Sin espera, las revanchas se calculan contra la otra pareja de la cancha. Los turnos anteriores conservan los cruces registrados mientras coincidan con los totales.
 - **Rondas fijas** conserva el formato anterior. Con una pareja adicional se enfrentan todas contra todas y cada pareja descansa una ronda. Sin pareja adicional hay un partido por cancha.
 - **Parejas cambiantes** toma los grupos de cuatro de las rondas fijas y propone las tres combinaciones de compañeros de cada grupo. La preferencia de lado se usa en el sorteo inicial. Dejar sin resultado los partidos que no se jugaron.
+
+## Ranking e insignias
+
+Cada jugador parte de 800 Elo (Séptima III). El historial confirmado se procesa por fecha y hora del turno. Las categorías van de Octava a Primera con tres divisiones por categoría. El ranking suma al Elo dos puntos por semana jugada, incluyendo la semana actual y las cuatro anteriores, de lunes a domingo en Argentina. Este beneficio no cambia la categoría ni el cálculo de fuerza. Los empates en puntos comparten puesto.
+
+Para cruces conocidos se usa la media de Elo de cada pareja al inicio del turno y un factor de 32 por partido. Con rotación y solo totales se promedia el resultado de comparar cada pareja con las demás (1, 0,5 o 0 según sus victorias), descontando la expectativa de Elo y sumando dos puntos por victoria de diferencia con un máximo de ocho de diferencia por comparación. Si algún cambio supera 40 puntos en valor absoluto, todos los cambios del turno se reducen proporcionalmente antes de redondear.
+
+Las insignias se entregan al cierre y no afectan el puntaje. Los líderes empatados comparten el premio. Las insignias repetibles pasan de bronce a plata, oro y diamante al alcanzar 3, 5 y 10 premios. Desde su perfil cada jugador puede destacar hasta tres en el ranking.
 
 ## Cierre y sorteos
 

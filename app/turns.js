@@ -19,14 +19,18 @@ export function rounds(pairs) {
 }
 export function ranking(players) {
   const rate = (p) => p.won / (p.won + p.lost);
-  const compare = (a, b) => b.won - a.won || rate(b) - rate(a);
+  const compare = (a, b) => b.points - a.points;
   let place = 0;
   return players
-    .filter((p) => p.won + p.lost > 0)
+    .filter((p) => p.turns > 0)
     .sort((a, b) => compare(a, b) || a.name.localeCompare(b.name, "es"))
     .map((player, index, sorted) => {
       if (!index || compare(sorted[index - 1], player) !== 0) place = index + 1;
-      return { player, place, percent: Math.round(rate(player) * 100) };
+      return {
+        player,
+        place,
+        percent: player.unknown ? null : Math.round(rate(player) * 100),
+      };
     });
 }
 
@@ -38,7 +42,12 @@ export function endTime(event) {
   );
 }
 export function closed(event, now = Date.now()) {
-  return !!event.winners || !!event.cancelled || now >= endTime(event);
+  return (
+    !!event.wins ||
+    !!event.winners ||
+    !!event.cancelled ||
+    now >= endTime(event)
+  );
 }
 export function timeRange(event) {
   const end = endTime(event);

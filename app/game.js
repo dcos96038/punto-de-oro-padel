@@ -1,4 +1,4 @@
-import { capacity, schedule, courtState, formatOf } from "./turns.js";
+import { capacity } from "./turns.js";
 import { randomInt } from "node:crypto";
 function shuffle(items) {
   const result = [...items];
@@ -29,27 +29,4 @@ export function draw(players, courts, extraPair = false, fixed = []) {
   rest.push(...both);
   while (rest.length) pairs.push(rest.splice(0, 2));
   return pairs.length ? shuffle([...fixed, ...pairs]) : [...fixed];
-}
-export function stats(player, events) {
-  let won = 0,
-    lost = 0;
-  for (const event of events) {
-    if (event.cancelled) continue;
-    if (formatOf(event) === "stay" && event.games?.length) {
-      for (const { teams, winner } of courtState(event).games) {
-        const index = teams.findIndex((pair) => pair.includes(player));
-        if (index >= 0) index === winner ? won++ : lost++;
-      }
-      continue;
-    }
-    if (!event.winners) continue;
-    for (const [r, { playing }] of schedule(event).entries()) {
-      const index = playing.findIndex((pair) => pair.includes(player));
-      if (index < 0) continue;
-      const winner =
-        event.winners[(r * playing.length) / 2 + Math.floor(index / 2)];
-      if (winner != null) winner === index % 2 ? won++ : lost++;
-    }
-  }
-  return { won, lost };
 }

@@ -1,6 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { draw, stats } from "./app/game.js";
+import { draw } from "./app/game.js";
+import { league } from "./app/league.js";
+function stats(player, events) {
+  const players = events[0].pairs.flat().map((id) => ({ id }));
+  const { won, lost } = league(players, events).players.find(
+    (p) => p.id === player,
+  );
+  return { won, lost };
+}
 test("Every full court gets two distinct pairs with compatible sides when possible", () => {
   for (const courts of [1, 2, 3]) {
     const players = Array.from({ length: courts * 4 }, (_, id) => ({
@@ -87,7 +95,13 @@ test("Ranking excludes unplayed profiles and shares places on equal records", ()
     ["D", 2, 1],
     ["E", 2, 1],
     ["F", 0, 1],
-  ].map(([name, won, lost]) => ({ name, won, lost }));
+  ].map(([name, won, lost]) => ({
+    name,
+    won,
+    lost,
+    turns: won + lost,
+    points: { B: 810, C: 800, D: 820, E: 820, F: 780 }[name],
+  }));
   assert.deepEqual(
     ranking(players).map((x) => [x.player.name, x.place, x.percent]),
     [
@@ -126,7 +140,12 @@ test("The first court to finish takes the waiting pair, without disturbing other
     [7, 8],
     [9, 10],
   ];
-  const event = { format: "stay", pairs, games: [{ court: 1, winner: 1 }] };
+  const event = {
+    format: "stay",
+    pairs,
+    winners: [1],
+    games: [{ court: 1, winner: 1 }],
+  };
   assert.deepEqual(courtState(event).current, [
     [3, 4],
     [9, 10],
@@ -157,6 +176,7 @@ test("Without a queue a rematch keeps the same two teams", () => {
   const event = {
     format: "stay",
     pairs,
+    winners: [0, 1],
     games: [
       { court: 0, winner: 0 },
       { court: 0, winner: 1 },

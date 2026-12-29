@@ -21,6 +21,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import {
+  courtState,
   capacity,
   localDay,
   dateLabel,
@@ -34,7 +35,9 @@ import {
   defaultDuration,
   endTime,
 } from "./turns";
-import { FormatPicker, LiveGames, GameForm } from "./Formats";
+import { awards, division, usesRecordedGames } from "./league";
+import { Results, Summary, ProfileLeague, signed } from "./LeagueView";
+import { FormatPicker, StartingCourts } from "./Formats";
 import { Access } from "./Access";
 import Court from "./Court";
 function Ranking({ players, show }) {
@@ -44,25 +47,23 @@ function Ranking({ players, show }) {
       <section className="empty">
         <Trophy />
         <h2>Todavía no hay resultados</h2>
-        <p>El ranking aparecerá al finalizar el primer partido.</p>
+        <p>El ranking aparecerá al guardar el primer turno.</p>
       </section>
     );
   return (
     <section className="ranking">
       <p>
-        Más victorias primero. En caso de empate, cuenta el porcentaje de
-        victorias. Si también coincide, se comparte el puesto.
+        Cada jugador empieza con 800 Elo. El ranking suma 2 puntos por semana
+        jugada en las últimas cinco semanas. La categoría depende solo del Elo.
       </p>
       <table>
         <thead>
           <tr>
             <th scope="col">#</th>
             <th scope="col">Jugador</th>
-            {["Jugados", "Ganados", "Perdidos", "Victorias"].map((title, i) => (
-              <th key={title} scope="col">
-                <abbr title={title}>{["PJ", "PG", "PP", "%"][i]}</abbr>
-              </th>
-            ))}
+            <th scope="col">Puntos</th>
+            <th scope="col">PG</th>
+            <th scope="col">%</th>
           </tr>
         </thead>
         <tbody>
@@ -74,18 +75,31 @@ function Ranking({ players, show }) {
               <th scope="row">
                 <button onClick={() => show(player)}>
                   <Avatar p={player} i={players.indexOf(player)} />
-                  {player.name}
+                  <span>
+                    {player.name}{" "}
+                    {player.featured.map((k) => (
+                      <span key={k} title={awards[k][1]}>
+                        {awards[k][0]}
+                      </span>
+                    ))}
+                    <small>{division(player.elo).label}</small>
+                  </span>
                 </button>
               </th>
-              <td>{player.won + player.lost}</td>
+              <td>
+                <b>{player.points}</b>
+                <small>{signed(player.delta)} Elo</small>
+              </td>
               <td>{player.won}</td>
-              <td>{player.lost}</td>
-              <td>{percent}%</td>
+              <td>{percent === null ? "—" : percent + "%"}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      <small>PJ: jugados · PG: ganados · PP: perdidos</small>
+      <small>
+        PG · Partidos ganados. El cambio de Elo corresponde al último turno. El
+        porcentaje se omite si faltan datos de derrotas.
+      </small>
     </section>
   );
 }
@@ -430,10 +444,7 @@ export default function Home() {
     if (
       [
         "finish",
-        "game",
         "format",
-        "undoGame",
-        "endGames",
         "duration",
         "join",
         "pair",
@@ -596,8 +607,7 @@ export default function Home() {
           next.players.find((x) => x.id === next.user),
         );
       if (next.created) select(next.created);
-      if (["finish", "endGames", "undoGame", "game"].includes(action))
-        select(event.id);
+      if (["finish", "totals"].includes(action)) select(event.id);
       if (next.code) {
         C(next.code);
         open("code", find(fields.player));
@@ -620,14 +630,6 @@ export default function Home() {
     if (action === "connectGoogle" && code) fields.code = code;
     if (action === "create") fields.extraPair = fields.extraPair === "true";
     if (action === "edit") fields.player = target;
-    if (action === "finish") {
-      fields.pairs = event.pairs;
-      fields.format = formatOf(event);
-      fields.winners = Array.from(
-        { length: event.courts * schedule(event).length },
-        (_, i) => (fields[i] === "" ? null : Number(fields[i])),
-      );
-    }
     send(action, fields);
   };
   const names = (pair) => pair.map((id) => find(id).name).join(" + ");
@@ -678,7 +680,7 @@ export default function Home() {
             jugadores{" "}
             {e.cancelled
               ? "· Cancelado"
-              : e.winners || e.games?.length
+              : e.winners || e.wins
                 ? "· Con resultados"
                 : closed(e, now)
                   ? e.pairs
@@ -780,7 +782,8 @@ export default function Home() {
                     <span>
                       {x.name}
                       <small>
-                        {x.side} · {x.won} ganados · {x.lost} perdidos
+                        {x.side} · {x.won} ganados
+                        {!x.unknown && " · " + x.lost + " perdidos"}
                       </small>
                     </span>
                     <ChevronRight />
@@ -954,16 +957,39 @@ export default function Home() {
                     !event.cancelled &&
                     event.pairs &&
                     !event.winners &&
-                    !event.games?.length && <p>Resultados pendientes</p>}
+                    !event.wins && <p>Resultados pendientes</p>}
                   <DrawLog event={event} names={names} />
-                  {event.pairs && stay ? (
-                    <LiveGames
+                  {data.summaries[event.id] && (
+                    <Summary
+                      rows={data.summaries[event.id]}
                       event={event}
-                      admin={admin && !event.cancelled}
-                      ended={ended}
-                      names={names}
-                      open={open}
+                      find={find}
+                      link={link}
                     />
+                  )}
+                  {stay && usesRecordedGames(event) && (
+                    <details className="round">
+                      <summary>Partidos registrados</summary>
+                      {courtState(event).games.map(
+                        ({ teams, winner, court }, i) => (
+                          <div className="record" key={i}>
+                            <small>
+                              Partido {i + 1} · Cancha {court + 1}
+                            </small>
+                            <b>
+                              <Trophy />
+                              {names(teams[winner])}
+                            </b>
+                            <div>{names(teams[1 - winner])}</div>
+                          </div>
+                        ),
+                      )}
+                    </details>
+                  )}
+                  {event.pairs && stay ? (
+                    !data.summaries[event.id] && (
+                      <StartingCourts event={event} names={names} />
+                    )
                   ) : event.pairs ? (
                     schedule(event).map(({ playing, rest }, r) => (
                       <details
@@ -1104,17 +1130,15 @@ export default function Home() {
                   )}
                   {admin && !event.cancelled && event.pairs && (
                     <>
-                      {!stay && (
-                        <button
-                          className="primary"
-                          onClick={() => open("finish")}
-                        >
-                          <Trophy />
-                          {event.winners
-                            ? "Corregir resultados"
-                            : "Cargar resultados"}
-                        </button>
-                      )}
+                      <button
+                        className="primary"
+                        onClick={() => open("finish")}
+                      >
+                        <Trophy />
+                        {event.winners || event.wins
+                          ? "Corregir resultados"
+                          : "Cargar resultados"}
+                      </button>
                       {canChange && (
                         <>
                           {!manual && (
@@ -1292,36 +1316,6 @@ export default function Home() {
               {submit("Guardar dinámica")}
             </form>
           )}
-          {modal === "game" && (
-            <GameForm
-              event={event}
-              court={target}
-              names={names}
-              busy={busy}
-              save={(fields) => record("game", fields)}
-            />
-          )}
-          {["endGames", "undoGame"].includes(modal) && (
-            <>
-              <h2>
-                {modal === "endGames"
-                  ? "¿Finalizar turno?"
-                  : "¿Deshacer el último resultado?"}
-              </h2>
-              <p>
-                {modal === "endGames"
-                  ? "Se conservarán los partidos registrados y se cerrará el turno."
-                  : "Se restaurarán las parejas anteriores al último partido y se actualizará el ranking."}
-              </p>
-              <button
-                className="primary"
-                disabled={busy}
-                onClick={() => record(modal)}
-              >
-                Confirmar
-              </button>
-            </>
-          )}
           {modal === "duration" && (
             <form onSubmit={form("duration")}>
               <h2>Editar duración</h2>
@@ -1391,49 +1385,15 @@ export default function Home() {
             </form>
           )}
           {modal === "finish" && (
-            <form onSubmit={form("finish")}>
-              <h2>Resultados</h2>
-              {(event.extraPair || mix) && (
-                <small>
-                  Deja sin resultado los partidos que no se jugaron.
-                </small>
-              )}
-              {schedule(event).map(({ playing, rest }, r) => (
-                <div key={r} className="results">
-                  {(rest || mix) && (
-                    <strong>
-                      Ronda {r + 1}
-                      {rest ? " · Descansa: " + names(rest) : ""}
-                    </strong>
-                  )}
-                  {Array.from({ length: event.courts }, (_, i) => {
-                    const index = r * event.courts + i;
-                    return (
-                      <label key={i}>
-                        Cancha {i + 1} · Pareja ganadora
-                        <select
-                          required={!rest && !mix}
-                          name={index}
-                          defaultValue={event.winners?.[index] ?? ""}
-                        >
-                          <option value="">
-                            {rest || mix
-                              ? "Sin resultado"
-                              : "Seleccionar pareja"}
-                          </option>
-                          {[0, 1].map((j) => (
-                            <option key={j} value={j}>
-                              {names(playing[i * 2 + j])}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                    );
-                  })}
-                </div>
-              ))}
-              {submit("Guardar resultados")}
-            </form>
+            <Results
+              event={event}
+              events={events}
+              players={players}
+              find={find}
+              names={names}
+              busy={busy}
+              save={record}
+            />
           )}
           {modal === "google" && data.googleProfile && (
             <form onSubmit={form("connectGoogle")}>
@@ -1502,8 +1462,17 @@ export default function Home() {
             <>
               <h2>{p.name}</h2>
               <p>
-                {p.side} · {p.won} ganados · {p.lost} perdidos
+                {p.side} · {p.won} ganados
+                {!p.unknown && " · " + p.lost + " perdidos"}
               </p>
+              <ProfileLeague
+                p={p}
+                find={find}
+                busy={busy}
+                save={
+                  me === p ? (keys) => send("featureBadges", { keys }) : null
+                }
+              />
               {(me === p || admin) && (
                 <form onSubmit={form("edit")}>
                   <Fields p={p} />
@@ -1618,7 +1587,8 @@ export default function Home() {
             <>
               <h2>Perfil activado</h2>
               <p>
-                {p.name} · {p.won} ganados · {p.lost} perdidos
+                {p.name} · {p.won} ganados
+                {!p.unknown && " · " + p.lost + " perdidos"}
               </p>
               <button className="primary" onClick={() => open("profile", p)}>
                 Ver mi perfil
@@ -1656,7 +1626,8 @@ export default function Home() {
                   <div>
                     <strong>{p.name}</strong>
                     <small>
-                      {p.side} · {p.won} ganados · {p.lost} perdidos
+                      {p.side} · {p.won} ganados
+                      {!p.unknown && " · " + p.lost + " perdidos"}
                     </small>
                   </div>
                   {code ? (

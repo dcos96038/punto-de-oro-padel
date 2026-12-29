@@ -202,3 +202,23 @@ test("Mixed partners cover all three pairings and credit the actual winners", ()
       );
   }
 });
+
+test("Manual teams keep their order and partial draws only pair remaining players", () => {
+  const players = Array.from({ length: 6 }, (_, id) => ({ id, side: "Ambos" }));
+  const teams = [
+    [0, 2],
+    [1, 4],
+    [5, 3],
+  ];
+  assert.deepEqual(draw(players, 1, true, teams), teams);
+  const mixed = draw(players, 1, true, teams.slice(0, 2));
+  assert.deepEqual(mixed.flat().sort(), [0, 1, 2, 3, 4, 5]);
+  assert.ok(mixed.some((pair) => pair.includes(3) && pair.includes(5)));
+  assert.throws(() =>
+    draw(players, 1, true, [
+      [0, 1],
+      [1, 2],
+    ]),
+  );
+  assert.throws(() => draw(players, 1, true, [[0, 9]]));
+});

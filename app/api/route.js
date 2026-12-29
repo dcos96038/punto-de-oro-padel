@@ -162,6 +162,17 @@ async function credentials(ctx, p, secret, create) {
   ctx.user = p?.id ?? "admin";
   ctx.identity = result.response.user;
 }
+function paired(event, playerId) {
+  return (
+    event.fixedPairs?.some((pair) => pair.includes(playerId)) ||
+    event.requests?.some((r) => r.pair.includes(playerId))
+  );
+}
+function removeRequest(event, request, approved = false) {
+  event.requests = event.requests.filter((r) => r !== request);
+  if (!approved && request.reserved)
+    event.ids = event.ids.filter((x) => x !== request.pair[1]);
+}
 async function apply(s, b, ctx) {
   const { action } = b;
   const player = s.players.find((p) => p.id === b.player);
@@ -278,15 +289,76 @@ async function apply(s, b, ctx) {
         if (!admin) login(p.id);
       }
       check(!event.ids.includes(p.id), "Ya está en la lista.");
-      event.ids.push(p.id);
+      if (b.partner) {
+        const partner = s.players.find((x) => x.id === b.partner);
+        check(
+          !admin &&
+            me &&
+            hasAccount(me) &&
+            partner &&
+            hasAccount(partner) &&
+            partner !== me,
+          "Selecciona otro jugador registrado.",
+        );
+        check(
+          !paired(event, partner.id),
+          "Ese jugador ya tiene pareja o solicitud.",
+        );
+        const reserved = !event.ids.includes(partner.id);
+        check(
+          !reserved || event.ids.length + 2 <= capacity(event),
+          "Se necesitan dos lugares libres.",
+        );
+        (event.requests ??= []).push({
+          id: id(),
+          pair: [p.id, partner.id],
+          reserved,
+        });
+        if (reserved) event.ids.push(p.id, partner.id);
+        else event.ids.push(p.id);
+      } else event.ids.push(p.id);
     } else {
       check(p && event.ids.includes(p.id));
+      const request = event.requests?.find((r) => r.pair.includes(p.id));
+      if (request) removeRequest(event, request);
+      if (event.fixedPairs)
+        event.fixedPairs = event.fixedPairs.filter(
+          (pair) => !pair.includes(p.id),
+        );
       event.ids = event.ids.filter((x) => x !== p.id);
     }
     return;
   }
   check(admin);
   switch (action) {
+    case "approve":
+    case "reject":
+    case "pair":
+    case "unpair": {
+      check(event && !closed(event) && !event.pairs, "Inscripción cerrada.");
+      const fixed = (event.fixedPairs ??= []);
+      if (action === "pair") {
+        const pair = [b.player, b.partner];
+        check(
+          b.player !== b.partner &&
+            pair.every((x) => event.ids.includes(x) && !paired(event, x)),
+          "Selecciona dos jugadores disponibles.",
+        );
+        fixed.push(pair);
+      } else if (action === "unpair") {
+        const index = fixed.findIndex(
+          ([a, c]) => a === b.player && c === b.partner,
+        );
+        check(index >= 0, "La pareja cambió.");
+        fixed.splice(index, 1);
+      } else {
+        const request = event.requests?.find((r) => r.id === b.request);
+        check(request, "La solicitud ya no está disponible.");
+        removeRequest(event, request, action === "approve");
+        if (action === "approve") fixed.push(request.pair);
+      }
+      return;
+    }
     case "invite":
       check(player && !hasAccount(player));
       player.code = token();
@@ -399,13 +471,17 @@ async function apply(s, b, ctx) {
         event.ids.length === capacity(event),
         "Faltan jugadores para completar el turno.",
       );
+      check(!event.requests?.length, "Revisa las solicitudes pendientes.");
+      const fixed = event.fixedPairs ?? [];
       event.pairs = draw(
         s.players.filter((p) => event.ids.includes(p.id)),
         event.courts,
         event.extraPair,
+        fixed,
       );
       event.draws.push({
         at: Date.now(),
+        fixedCount: fixed.length,
         pairs: event.pairs,
         names: event.pairs.map((pair) =>
           pair.map((id) => s.players.find((p) => p.id === id).name),
@@ -492,9 +568,18 @@ async function respond(req, b, s, identity) {
     {
       players,
       serverNow: Date.now(),
-      events: s.events.sort((a, b) =>
-        (a.date + a.time).localeCompare(b.date + b.time),
-      ),
+      events: s.events
+        .map(({ requests, ...event }) => ({
+          ...event,
+          ...(requests && {
+            requests:
+              ctx.user === "admin"
+                ? requests
+                : requests.filter((r) => r.pair.includes(ctx.user)),
+            pendingIds: requests.flatMap((r) => r.pair).sort(),
+          }),
+        }))
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)),
       user: ctx.user,
       googleEnabled,
       googleProfile: ctx.pendingGoogle ? ctx.identity.name || "Jugador" : null,

@@ -8,10 +8,16 @@ function shuffle(items) {
   }
   return result;
 }
-export function draw(players, courts, extraPair = false) {
+export function draw(players, courts, extraPair = false, fixed = []) {
   if (players.length !== capacity({ courts, extraPair }))
     throw Error("Faltan jugadores para completar las canchas.");
-  const pool = shuffle(players);
+  const assigned = new Set(fixed.flat());
+  if (
+    assigned.size !== fixed.length * 2 ||
+    players.filter((p) => assigned.has(p.id)).length !== assigned.size
+  )
+    throw Error("Parejas inválidas.");
+  const pool = shuffle(players.filter((p) => !assigned.has(p.id)));
   const side = (s) => pool.filter((p) => p.side === s).map((p) => p.id);
   const drive = side("Drive"),
     back = side("Revés"),
@@ -22,7 +28,7 @@ export function draw(players, courts, extraPair = false) {
   while (rest.length && both.length) pairs.push([rest.pop(), both.pop()]);
   rest.push(...both);
   while (rest.length) pairs.push(rest.splice(0, 2));
-  return shuffle(pairs);
+  return pairs.length ? shuffle([...fixed, ...pairs]) : [...fixed];
 }
 export function stats(player, events) {
   let won = 0,

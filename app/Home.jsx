@@ -134,6 +134,13 @@ function stamp(at) {
       })
     : "Hora no registrada";
 }
+function drawTitle(entry) {
+  return entry.fixedCount === entry.pairs.length
+    ? "Armado manual"
+    : entry.fixedCount
+      ? "Sorteo parcial"
+      : "Sorteo";
+}
 function DrawLog({ event, names }) {
   const records = drawHistory(event);
   if (!records.length) return null;
@@ -141,10 +148,13 @@ function DrawLog({ event, names }) {
     <div className="drawLog">
       <strong>
         {event.pairs
-          ? (records.length > 1 ? "Nuevo sorteo · " : "") +
-            "Sorteo n.º " +
+          ? (records.length > 1 && !records.at(-1).fixedCount
+              ? "Nuevo sorteo · "
+              : "") +
+            drawTitle(records.at(-1)) +
+            " n.º " +
             records.length
-          : "Sorteo anulado"}
+          : drawTitle(records.at(-1)) + " anulado"}
       </strong>
       <small>{stamp(records.at(-1).at)}</small>
       <details>
@@ -153,7 +163,7 @@ function DrawLog({ event, names }) {
           .map((entry, i) => (
             <div className="record" key={i}>
               <b>
-                Sorteo n.º {i + 1} ·{" "}
+                {drawTitle(entry)} n.º {i + 1} ·{" "}
                 {entry.undoneAt
                   ? "Anulado"
                   : i === records.length - 1
@@ -426,6 +436,7 @@ export default function Home() {
         "endGames",
         "duration",
         "join",
+        "pair",
         "share",
         "cancel",
         "unlock",
@@ -535,6 +546,23 @@ export default function Home() {
     total = event ? capacity(event) : 0,
     joined = event?.ids.includes(user),
     full = count === total;
+  const fixed = event?.fixedPairs ?? [];
+  const requests = event?.requests ?? [];
+  const assigned = new Set([...fixed.flat(), ...(event?.pendingIds ?? [])]);
+  const available =
+    event?.ids.filter((id) => !assigned.has(id)).map(find) ?? [];
+  const partners =
+    me?.account && event
+      ? players.filter(
+          (x) =>
+            x.account &&
+            x !== me &&
+            !assigned.has(x.id) &&
+            (event.ids.includes(x.id) || total - count >= 2),
+        )
+      : [];
+  const manual = total > 0 && fixed.length * 2 === total;
+  const joinTurn = () => (me && !partners.length ? send("join") : open("join"));
   function select(id = "") {
     S(id);
     history.replaceState(null, "", id ? "/?turno=" + id : "/");
@@ -626,7 +654,10 @@ export default function Home() {
           ? " · Cancelado"
           : " · Finalizado"
         : event.pairs
-          ? " · Sorteo n.º " + drawHistory(event).length
+          ? " · " +
+            drawTitle(drawHistory(event).at(-1)) +
+            " n.º " +
+            drawHistory(event).length
           : "") +
       "\n" +
       link
@@ -840,13 +871,7 @@ export default function Home() {
                       <button
                         className="lime"
                         disabled={full && !joined}
-                        onClick={() =>
-                          joined
-                            ? open("leave")
-                            : me
-                              ? send("join")
-                              : open("join")
-                        }
+                        onClick={() => (joined ? open("leave") : joinTurn())}
                       >
                         {joined ? <Check /> : <Plus />}
                         {joined
@@ -889,7 +914,12 @@ export default function Home() {
                             <span>
                               {x.name}
                               {x === me ? " (yo)" : ""}
-                              <small>{x.side}</small>
+                              <small>
+                                {x.side}
+                                {!event.pairs &&
+                                  event.pendingIds?.includes(x.id) &&
+                                  " · En revisión"}
+                              </small>
                             </span>
                           </button>
                           {admin && !ended && !event.pairs && (
@@ -906,7 +936,7 @@ export default function Home() {
                           key={i}
                           className="vacant"
                           disabled={joined}
-                          onClick={() => (me ? send("join") : open("join"))}
+                          onClick={joinTurn}
                         >
                           <Plus />
                           Lugar disponible
@@ -918,7 +948,7 @@ export default function Home() {
                 <section className="draw">
                   <div className="sectionTitle">
                     <Shuffle />
-                    <h2>Sorteo de parejas</h2>
+                    <h2>Armado de parejas</h2>
                   </div>
                   {ended &&
                     !event.cancelled &&
@@ -959,10 +989,80 @@ export default function Home() {
                     <p>Este turno se cerró sin sorteo.</p>
                   ) : (
                     <>
-                      <p>
-                        El sorteo prioriza armar parejas con un jugador de drive
-                        y otro de revés.
-                      </p>
+                      {requests.map((r) => (
+                        <div className="teamBox" key={r.id}>
+                          <small>
+                            {admin
+                              ? "Solicitud pendiente"
+                              : "En revisión por el administrador"}
+                          </small>
+                          <strong>{names(r.pair)}</strong>
+                          {admin && (
+                            <>
+                              <small>
+                                {r.reserved
+                                  ? "Al rechazar se libera el lugar de " +
+                                    find(r.pair[1]).name +
+                                    "."
+                                  : "Ambos conservan su lugar si se rechaza."}
+                              </small>
+                              <div>
+                                <button
+                                  disabled={busy}
+                                  onClick={() =>
+                                    send("approve", { request: r.id })
+                                  }
+                                >
+                                  Aprobar
+                                </button>
+                                <button
+                                  className="danger"
+                                  disabled={busy}
+                                  onClick={() =>
+                                    send("reject", { request: r.id })
+                                  }
+                                >
+                                  Rechazar
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      ))}
+                      {fixed.length > 0 && <h3>Parejas confirmadas</h3>}
+                      {fixed.map(([player, partner]) => (
+                        <div key={player} className="teamBox">
+                          <strong>{names([player, partner])}</strong>
+                          {admin && (
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                send("unpair", { player, partner })
+                              }
+                            >
+                              Separar pareja
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {admin && available.length >= 2 && (
+                        <button className="text" onClick={() => open("pair")}>
+                          <Plus />
+                          Armar pareja
+                        </button>
+                      )}
+                      {mix && (
+                        <p>
+                          En parejas cambiantes, estas parejas solo se mantienen
+                          en el armado inicial.
+                        </p>
+                      )}
+                      {!manual && (
+                        <p>
+                          El sorteo respeta las parejas confirmadas y prioriza
+                          combinar drive y revés entre los demás jugadores.
+                        </p>
+                      )}
                       <div className="progressText">
                         Cupos ocupados{" "}
                         <b>
@@ -985,17 +1085,21 @@ export default function Home() {
                   {!ended && !event.pairs && (
                     <button
                       className="primary"
-                      disabled={!full || busy}
+                      disabled={!full || busy || !!event.pendingIds?.length}
                       onClick={() => (admin ? send("draw") : open("login"))}
                     >
-                      <Shuffle />
-                      Sortear parejas
+                      {manual ? <Check /> : <Shuffle />}
+                      {manual
+                        ? "Confirmar parejas"
+                        : fixed.length
+                          ? "Sortear restantes"
+                          : "Sortear parejas"}
                     </button>
                   )}
                   {!admin && !ended && !event.pairs && (
                     <small className="hint">
                       <LockKeyhole />
-                      Solo el administrador puede sortear
+                      Solo el administrador puede confirmar las parejas
                     </small>
                   )}
                   {admin && !event.cancelled && event.pairs && (
@@ -1013,17 +1117,19 @@ export default function Home() {
                       )}
                       {canChange && (
                         <>
-                          <button
-                            className="text"
-                            onClick={() => open("redraw")}
-                          >
-                            Volver a sortear
-                          </button>
+                          {!manual && (
+                            <button
+                              className="text"
+                              onClick={() => open("redraw")}
+                            >
+                              Volver a sortear
+                            </button>
+                          )}
                           <button
                             className="text"
                             onClick={() => open("unlock")}
                           >
-                            Deshacer sorteo
+                            {manual ? "Editar parejas" : "Deshacer sorteo"}
                           </button>
                         </>
                       )}
@@ -1080,6 +1186,41 @@ export default function Home() {
               </a>
             </>
           )}
+          {modal === "pair" && (
+            <form onSubmit={form("pair")}>
+              <h2>Armar pareja</h2>
+              <label>
+                Primer jugador
+                <select
+                  required
+                  name="player"
+                  value={mode}
+                  onChange={(e) => F(e.target.value)}
+                >
+                  <option value="">Seleccionar jugador</option>
+                  {available.map((x) => (
+                    <option key={x.id} value={x.id}>
+                      {x.name} · {x.side}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                Segundo jugador
+                <select required key={mode} name="partner" disabled={!mode}>
+                  <option value="">Seleccionar jugador</option>
+                  {available
+                    .filter((x) => x.id !== mode)
+                    .map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name} · {x.side}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              {submit("Guardar pareja")}
+            </form>
+          )}
           {modal === "join" && (
             <form onSubmit={form("join")}>
               <h2>{admin ? "Anotar jugador" : "Anotarme al turno"}</h2>
@@ -1098,13 +1239,38 @@ export default function Home() {
                   </select>
                 </label>
               )}
-              {!mode && <Fields />}
+              {!me && !mode && <Fields />}
+              {me && partners.length > 0 && (
+                <>
+                  <label>
+                    Compañero
+                    <select name="partner" onChange={(e) => F(e.target.value)}>
+                      <option value="">Inscripción individual</option>
+                      {partners.map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name} · {x.side}
+                          {event.ids.includes(x.id) ? " (ya anotado)" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {mode && (
+                    <p>
+                      {event.ids.includes(mode)
+                        ? "Tu compañero ya tiene lugar."
+                        : "Se reservarán los dos lugares."}{" "}
+                      El administrador revisará la pareja. Si la rechaza,
+                      conservas tu lugar.
+                    </p>
+                  )}
+                </>
+              )}
               {ended ? (
                 <p>La inscripción ya se cerró.</p>
               ) : (
                 submit("Confirmar inscripción")
               )}
-              {!admin && (
+              {!admin && !me && (
                 <button
                   type="button"
                   className="text"
@@ -1168,9 +1334,15 @@ export default function Home() {
               <h2>
                 {modal === "redraw"
                   ? "¿Volver a sortear?"
-                  : "¿Deshacer el sorteo?"}
+                  : manual
+                    ? "¿Editar las parejas?"
+                    : "¿Deshacer el sorteo?"}
               </h2>
               <p>
+                {fixed.length > 0 &&
+                  (modal === "redraw"
+                    ? "Se mantendrán las parejas confirmadas. "
+                    : "Las parejas confirmadas se podrán separar o modificar. ")}
                 El grupo podrá consultar las parejas anteriores y la hora de
                 cada cambio en el historial de sorteos.
               </p>
@@ -1196,6 +1368,12 @@ export default function Home() {
                   }[modal]
                 }
               </h2>
+              {modal === "leave" &&
+                requests.some((r) => r.reserved && r.pair[0] === user) && (
+                  <p>
+                    También se liberará el lugar reservado para tu compañero.
+                  </p>
+                )}
               <button className="primary" onClick={() => send(modal)}>
                 Confirmar
               </button>

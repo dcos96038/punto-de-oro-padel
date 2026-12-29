@@ -9,9 +9,17 @@ Aplicación de Next.js para organizar turnos de un grupo de pádel. Usa Node.js 
 3. Configurar `BETTER_AUTH_URL=http://localhost:3000` y una clave aleatoria `BETTER_AUTH_SECRET` en `.env.local` (generar con `openssl rand -hex 32`). Ejecutar `node --env-file=.env.local scripts/auth-migrate.mjs` antes del primer inicio. Ejecutar `npm run dev` y abrir http://localhost:3000.
 4. Iniciar sesión como `admin` con la contraseña configurada. El menú Administrador permite quitar los ejemplos. El botón Nuevo turno publica el turno en la página. Compartir permite copiar el enlace o abrir WhatsApp para enviar el anuncio.
 
-Los horarios son de Argentina. La inscripción es individual. Elegir Hoy, Mañana o una fecha manual. Cada cancha admite dos parejas y el turno puede incluir una pareja adicional. Con el cupo completo el administrador puede sortear las parejas, repetir el sorteo o deshacerlo para cambiar la lista. El ranking individual se ordena por victorias y luego por porcentaje de victorias. Los descansos y partidos sin resultado no cuentan.
+Los horarios son de Argentina. Elegir Hoy, Mañana o una fecha manual. Cada cancha admite dos parejas y el turno puede incluir una pareja adicional. Con el cupo completo el administrador puede sortear las parejas, repetir el sorteo o deshacerlo para cambiar la lista. El ranking individual se ordena por victorias y luego por porcentaje de victorias. Los descansos y partidos sin resultado no cuentan.
 
 Un invitado conserva acceso por 30 días en su navegador y puede registrarse desde su perfil. Para recuperar un perfil sin cuenta o vincular uno creado manualmente, el administrador abre Jugadores, selecciona el perfil y pulsa Generar enlace de invitación y luego Compartir por WhatsApp. Enviar únicamente al jugador en un chat privado. El enlace permite elegir usuario y contraseña. Vence a las 24 horas o al generar otra invitación y solo se consume cuando el registro se completa. También se puede usar el código desde Reclamar este perfil. No hay recuperación por correo.
+
+## Inscripción y armado de parejas
+
+Los jugadores con cuenta pueden inscribirse individualmente o elegir a otro jugador registrado disponible. La solicitud reserva ambos lugares de inmediato. Si el compañero ya estaba anotado, solo se ocupa un lugar adicional. Los invitados se inscriben individualmente.
+
+El administrador debe resolver las solicitudes antes de confirmar las parejas. Al rechazar una solicitud se libera únicamente el lugar reservado para el compañero. Si el solicitante se retira antes de la aprobación, también se cancela esa reserva. Al separar una pareja confirmada se conservan ambas inscripciones.
+
+Con **Armar pareja** se pueden unir dos jugadores disponibles. Con el cupo completo se puede sortear a todos, sortear los restantes o confirmar el armado manual. Al repetir un sorteo se mantienen las parejas confirmadas. Para cambiar esas parejas, deshacer el sorteo o editar el armado y seleccionar **Separar pareja**.
 
 ## Dinámicas
 

@@ -1020,3 +1020,21 @@ select {
     opacity: 0.55;
   }
 }
+.teamBox {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  margin: 12px 0;
+  border-radius: 12px;
+  background: #f1f7f3;
+  overflow-wrap: anywhere;
+}
+.teamBox > div {
+  display: flex;
+  gap: 18px;
+}
+.teamBox button {
+  justify-self: start;
+  min-height: 36px;
+  font-weight: 700;
+}

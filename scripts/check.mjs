@@ -453,6 +453,101 @@ try {
     console.log(
       "Guest signup, account, admin signup, draw and corrected results verified",
     );
+    const teamEvent = (
+      await (
+        await adminPost({
+          action: "create",
+          date: new Date(Date.now() + 86400000 * 3).toISOString().slice(0, 10),
+          time: "19:00",
+          club: "Pair Club",
+          courts: 1,
+        })
+      ).json()
+    ).created;
+    assert.ok(teamEvent);
+    const teamState = async () =>
+      (await read()).events.find((e) => e.id === teamEvent);
+    const teamPost = (client, action, fields = {}) =>
+      client.request.post(origin + "/api", {
+        data: { event: teamEvent, action, ...fields },
+      });
+    const members = [];
+    for (const username of ["teamone", "teamtwo", "teamthree", "teamfour"]) {
+      const client = await browser.newPage({
+        viewport: { width: 390, height: 844 },
+      });
+      client.setDefaultTimeout(7000);
+      const response = await teamPost(client, "register", {
+        username,
+        name: username,
+        side: "Ambos",
+        password: "test-team-123",
+      });
+      assert.ok(response.ok(), await response.text());
+      members.push({ client, id: (await response.json()).user });
+    }
+    const [a, b, c, d] = members;
+    const teamUrl = origin + "/?turno=" + teamEvent;
+    await a.client.goto(teamUrl);
+    await a.client
+      .getByRole("button", { name: "Me anoto", exact: true })
+      .click();
+    await a.client.locator('select[name="partner"]').selectOption(b.id);
+    await a.client.getByText("Confirmar inscripción").click();
+    await a.client.getByText("En revisión por el administrador").waitFor();
+    const pendingTeam = await teamState();
+    assert.deepEqual(pendingTeam.ids, [a.id, b.id]);
+    const requestId = pendingTeam.requests[0].id;
+    assert.equal(
+      (await teamPost(a.client, "approve", { request: requestId })).status(),
+      400,
+    );
+    assert.equal(
+      (await teamPost(c.client, "join", { partner: b.id })).status(),
+      400,
+    );
+    await page.goto(teamUrl);
+    await click("Rechazar");
+    await visible("3 lugares libres");
+    assert.deepEqual((await teamState()).ids, [a.id]);
+    assert.ok((await teamPost(a.client, "leave")).ok());
+    for (const member of [c, d])
+      assert.ok((await teamPost(member.client, "join")).ok());
+    const race = await Promise.all([
+      teamPost(a.client, "join", { partner: b.id }),
+      teamPost(b.client, "join", { partner: a.id }),
+    ]);
+    assert.deepEqual(race.map((r) => r.status()).sort(), [200, 400]);
+    assert.equal((await teamState()).ids.length, 4);
+    assert.equal((await teamPost(page, "draw")).status(), 400);
+    await page.reload();
+    await click("Aprobar");
+    await visible("Parejas confirmadas");
+    await click("Sortear restantes");
+    await visible("Sorteo parcial n.º 1");
+    assert.ok(
+      (await teamState()).pairs.some(
+        (pair) => pair.includes(a.id) && pair.includes(b.id),
+      ),
+    );
+    await click("Deshacer sorteo");
+    await page.locator("dialog .primary").click();
+    await click("Armar pareja");
+    await page.locator('dialog select[name="player"]').selectOption(c.id);
+    await page.locator('dialog select[name="partner"]').selectOption(d.id);
+    await click("Guardar pareja");
+    await click("Confirmar parejas");
+    await page
+      .getByText(/Armado manual n.º 2/)
+      .first()
+      .waitFor();
+    assert.deepEqual((await teamState()).pairs, [
+      (await teamState()).fixedPairs[0],
+      [c.id, d.id],
+    ]);
+    console.log(
+      "Partner reservation race, admin review, partial draw and manual teams verified",
+    );
   } finally {
     await browser.close();
   }

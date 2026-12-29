@@ -128,3 +128,11 @@ export async function readPublicEvent(id) {
   );
   return rows[0];
 }
+
+export async function readPublicPlayer(id) {
+  const { rows } = await connection().query(
+    `SELECT name, side FROM ${schema}.players WHERE id=$1`,
+    [id],
+  );
+  return rows[0];
+}

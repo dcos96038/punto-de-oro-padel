@@ -99,3 +99,12 @@ test("legacy games keep their opponents when saved totals match, and corrections
   assert.equal(edited[0].won, 4);
   assert.equal(edited[2].won, 1);
 });
+
+import { awardLevel } from "./app/league.js";
+test("trophies preserve existing thresholds with platinum between gold and diamond", () => {
+  assert.deepEqual(
+    [0, 1, 2, 3, 4, 5, 7, 8, 9, 10, 12].map((n) => awardLevel("king", n)),
+    [-1, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4],
+  );
+  assert.equal(awardLevel("legend", 1), 4);
+});

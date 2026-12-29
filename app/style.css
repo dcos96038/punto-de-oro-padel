@@ -66,7 +66,7 @@ summary:focus-visible {
   .outline:hover,
   .vacant:enabled:hover,
   .eventRow:hover,
-  button.row:hover,
+  a.row:hover,
   nav button:not([aria-current]):hover {
     background: #f1efdf;
   }
@@ -363,7 +363,7 @@ h2 {
   font-size: 15px;
   overflow-wrap: anywhere;
 }
-.row button:first-child {
+.row a:first-child {
   flex: 1;
   justify-content: flex-start;
   text-align: left;
@@ -697,7 +697,7 @@ select {
   }
   .row,
   .vacant,
-  .row button:first-child {
+  .row a:first-child {
     font-size: 13px;
     gap: 7px;
   }
@@ -717,7 +717,7 @@ select {
   .vacant svg {
     margin: 0;
   }
-  .row:has(button + button) {
+  .row:has(a + button) {
     grid-column: span 2;
   }
 }
@@ -777,7 +777,7 @@ select {
   text-align: left;
   width: 50%;
 }
-.ranking button {
+.ranking a {
   text-align: left;
   overflow-wrap: anywhere;
   justify-content: flex-start;
@@ -835,7 +835,7 @@ select {
     display: none;
   }
   .ranking table,
-  .ranking button {
+  .ranking a {
     font-size: 13px;
   }
   .ranking th,
@@ -1059,7 +1059,6 @@ select {
   height: 10px;
   margin-top: 12px;
 }
-.medal,
 .scoreRow,
 .counter {
   display: flex;
@@ -1070,31 +1069,6 @@ select {
   border-bottom: 1px solid var(--line);
   font-weight: 750;
   font-size: 14px;
-}
-.medal {
-  text-align: left;
-  justify-content: flex-start;
-  width: 100%;
-  padding: 10px 6px;
-}
-.medal span:first-child {
-  font-size: 22px;
-}
-.medal[aria-pressed="true"] {
-  background: #e6f6ed;
-  border-radius: 10px;
-}
-.medal[aria-pressed="true"]::after {
-  content: "✓";
-  margin-left: auto;
-  color: var(--green);
-}
-.locked {
-  color: var(--muted);
-}
-.locked span:first-child {
-  filter: grayscale(1);
-  opacity: 0.55;
 }
 .counter {
   gap: 5px;
@@ -1144,4 +1118,214 @@ select {
 }
 .scoreRow b:not(.danger) {
   color: var(--green);
+}
+
+.playerView {
+  display: grid;
+  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+.playerView .heading {
+  margin: 0;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.playerView .actions {
+  flex-wrap: wrap;
+}
+.playerPanel {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  background: var(--ink);
+  color: white;
+  border-radius: 22px;
+  overflow: hidden;
+}
+.playerPanel .levelCard {
+  background: linear-gradient(125deg, #154f52, #13243e);
+  border-radius: 0;
+  padding: 28px;
+}
+.levelCard strong {
+  font: italic 38px Anton;
+  letter-spacing: 0.02em;
+  margin: 6px 0;
+}
+.playerStats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 12px;
+  padding: 26px;
+  align-content: center;
+  text-align: center;
+}
+.playerStats strong {
+  font: italic 30px Anton;
+}
+.playerStats small,
+.playerStats p {
+  color: #d7deee;
+}
+.playerStats p {
+  grid-column: 1/-1;
+  border-top: 1px solid #ffffff2b;
+  padding-top: 12px;
+  font-size: 14px;
+}
+.playerStats a {
+  color: var(--lime);
+}
+.awardCup {
+  width: 94px;
+  height: auto;
+  display: block;
+  flex-shrink: 0;
+}
+.awardCup svg {
+  width: 22px;
+  height: 22px;
+  stroke-width: 2.4;
+}
+.ranking .awardCup {
+  display: inline-block;
+  vertical-align: middle;
+  width: 30px;
+}
+.tierGuide {
+  display: flex;
+  justify-content: space-evenly;
+  background: #faf6ed;
+  border-radius: 15px;
+  padding: 14px 0;
+  margin: 16px 0 22px;
+}
+.tierGuide > div {
+  display: grid;
+  justify-items: center;
+  width: 19%;
+  font-size: 14px;
+}
+.tierGuide .awardCup {
+  width: min(95%, 104px);
+}
+.tierGuide small {
+  margin: 0;
+}
+.featureBar,
+.profileActions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.featureBar {
+  margin-bottom: 16px;
+}
+.featureBar button:disabled {
+  opacity: 0.65;
+}
+.awardGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.medal {
+  display: flex;
+  position: relative;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 16px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  overflow-wrap: anywhere;
+}
+.medal strong {
+  font-size: 15px;
+}
+.medal .tierText {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 800;
+  margin-top: 7px;
+}
+.medal[aria-pressed="true"] {
+  border-color: var(--green);
+  background: #eef9f2;
+}
+.medal > svg:last-child {
+  position: absolute;
+  right: 7px;
+  top: 7px;
+  color: var(--green);
+  width: 15px;
+}
+.locked .awardCup {
+  filter: grayscale(1);
+  opacity: 0.48;
+}
+.locked .tierText {
+  color: var(--muted);
+}
+@media (max-width: 980px) {
+  .awardGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .medal .awardCup {
+    width: 78px;
+  }
+}
+@media (max-width: 720px) {
+  .playerPanel,
+  .awardGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .playerPanel .levelCard {
+    padding: 20px;
+  }
+  .playerStats {
+    padding: 16px 8px;
+    gap: 6px;
+  }
+  .playerStats strong {
+    font-size: 23px;
+  }
+  .playerStats small,
+  .tierGuide small,
+  .tierGuide > div {
+    font-size: 11px;
+  }
+  .tierGuide {
+    margin-inline: -8px;
+  }
+  .cabinet {
+    padding: 16px;
+  }
+  .cabinet .sectionTitle {
+    gap: 4px;
+  }
+  .cabinet h2 {
+    font-size: 19px;
+  }
+  .cabinet .pill {
+    font-size: 12px;
+    padding: 5px 9px;
+  }
+  .medal {
+    padding: 12px 8px;
+  }
+  .featureBar .outline {
+    width: 100%;
+  }
+}
+.earnedCup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.earnedCup .awardCup {
+  width: 38px;
 }

@@ -1,11 +1,14 @@
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import Court from "../Court";
-import { preview } from "../preview";
+import { preview, previewPlayer } from "../preview";
 
 export async function GET(request) {
+  const query = new URL(request.url).searchParams;
   const [card, font] = await Promise.all([
-    preview(new URL(request.url).searchParams.get("turno")),
+    query.has("jugador")
+      ? previewPlayer(query.get("jugador")).then((player) => player ?? {})
+      : preview(query.get("turno")),
     readFile(process.cwd() + "/app/og/Anton-Regular.ttf"),
   ]);
   const headline = card.time || "PUNTO DE ORO";

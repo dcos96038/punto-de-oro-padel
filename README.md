@@ -37,7 +37,9 @@ Cada jugador parte de 800 Elo (Séptima III). El historial confirmado se procesa
 
 Para cruces conocidos se usa la media de Elo de cada pareja al inicio del turno y un factor de 32 por partido. Con rotación y solo totales se promedia el resultado de comparar cada pareja con las demás (1, 0,5 o 0 según sus victorias), descontando la expectativa de Elo y sumando dos puntos por victoria de diferencia con un máximo de ocho de diferencia por comparación. Si algún cambio supera 40 puntos en valor absoluto, todos los cambios del turno se reducen proporcionalmente antes de redondear.
 
-Las insignias se entregan al cierre y no afectan el puntaje. Los líderes empatados comparten el premio. Las insignias repetibles pasan de bronce a plata, oro y diamante al alcanzar 3, 5 y 10 premios. Desde su perfil cada jugador puede destacar hasta tres en el ranking.
+Las insignias se entregan al cierre y no afectan el puntaje. Los líderes empatados comparten el premio. Las copas repetibles son de bronce, plata, oro, platino o diamante al alcanzar 1, 3, 5, 8 o 10 premios. Leyenda se entrega una sola vez en diamante por las 100 victorias. Desde su perfil cada jugador puede destacar hasta tres en el ranking.
+
+Los perfiles públicos tienen una URL estable en `/jugador/[id]`. Se puede copiar o compartir por WhatsApp desde el perfil. Este enlace solo muestra datos públicos. El enlace privado de invitación se genera por separado desde Administrar perfil.
 
 ## Cierre y sorteos
 

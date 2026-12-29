@@ -74,7 +74,7 @@ try {
       0,
     );
     await request.abort();
-    await page.getByRole("alert").waitFor();
+    await page.locator("main").getByRole("alert").waitFor();
     await click("Reintentar");
     await visible("Me anoto");
     const loadedBox = await court.boundingBox();
@@ -115,6 +115,7 @@ try {
     await click("Confirmar inscripción");
     await visible("Ya estoy anotado");
     await click("Jugador");
+    await click("Mi cuenta");
     await click("Crear cuenta");
     await fill("username", "jugador1");
     await fill("password", "test-demo-123");
@@ -140,6 +141,7 @@ try {
     await click("Usar llave de acceso");
     await visible("Ya estoy anotado");
     await click("Jugador");
+    await click("Mi cuenta");
     await click("Cerrar sesión");
     const testUrl = "http://localhost:3134/api/auth/";
     assert.equal(
@@ -265,7 +267,8 @@ try {
       })
     ).json();
     await click("Jugadores");
-    await page.getByRole("button", { name: /Otro Jugador/ }).click();
+    await page.getByRole("link", { name: /Otro Jugador/ }).click();
+    await click("Administrar perfil");
     await click("Generar enlace de invitación");
     const wa = new URL(
       await page
@@ -437,8 +440,65 @@ try {
       .click({ timeout: 5000 });
     await recipient.getByRole("button", { name: "Guardar insignias" }).click();
     await recipient
-      .locator("dialog")
-      .waitFor({ state: "detached", timeout: 5000 });
+      .locator(".featureBar button:disabled")
+      .waitFor({ timeout: 5000 });
+    const publicUrl = "http://localhost:3134/jugador/" + player;
+    assert.equal(recipient.url(), publicUrl);
+    const observer = await browser.newPage({
+      viewport: { width: 375, height: 812 },
+    });
+    observer.setDefaultTimeout(7000);
+    await observer.goto(publicUrl);
+    await observer.getByText("Vitrina de insignias").waitFor();
+    assert.equal(await observer.locator(".tierGuide > div").count(), 5);
+    assert.equal(
+      await observer.locator("button.medal,.profileActions button").count(),
+      0,
+    );
+    assert.ok(
+      await observer.evaluate(() => document.body.scrollWidth <= innerWidth),
+    );
+    assert.equal(
+      new URL(
+        await observer
+          .getByRole("link", { name: "WhatsApp" })
+          .getAttribute("href"),
+      ).searchParams
+        .get("text")
+        .split("\n")
+        .at(-1),
+      publicUrl,
+    );
+    assert.ok((await observer.title()).includes(first.name));
+    assert.ok(
+      (
+        await observer.request.get("http://localhost:3134/og?jugador=" + player)
+      ).ok(),
+    );
+    if (process.env.PROFILE_CAPTURE) {
+      await observer.setViewportSize({ width: 1280, height: 1100 });
+      await observer.evaluate(() => document.fonts.ready);
+      await observer
+        .locator(".playerView")
+        .screenshot({ path: process.env.PROFILE_CAPTURE });
+    }
+    await observer.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {
+          writeText: async (text) => {
+            window.copiedProfile = text;
+          },
+        },
+      });
+    });
+    await observer.getByRole("button", { name: "Copiar enlace" }).click();
+    assert.equal(
+      await observer.evaluate(() => window.copiedProfile),
+      publicUrl,
+    );
+    await observer.goto("http://localhost:3134/jugador/unknown");
+    await observer.getByText("Perfil no disponible").waitFor();
+    await observer.close();
     assert.deepEqual(
       (await read()).players.find((p) => p.id === player).featured,
       first.featured.filter((k) => k !== "fire"),
@@ -473,12 +533,12 @@ try {
     );
     await click("Ranking");
     await page
-      .locator(".ranking button")
+      .locator(".ranking a")
       .filter({ hasText: first.name })
       .first()
       .click();
     await visible("Vitrina de insignias");
-    await click("Cerrar");
+    assert.equal(page.url(), publicUrl);
     console.log(
       "Guest signup, account, admin signup, draw and corrected results verified",
     );

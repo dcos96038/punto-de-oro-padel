@@ -35,12 +35,21 @@ import {
   defaultDuration,
   endTime,
 } from "./turns";
-import { awards, division, usesRecordedGames } from "./league";
-import { Results, Summary, ProfileLeague, signed } from "./LeagueView";
+import {
+  awards,
+  division,
+  usesRecordedGames,
+  awardLevel,
+  playerPath,
+  signed,
+} from "./league";
+import { PlayerView } from "./PlayerView";
+import { AwardCup } from "./AwardCup";
+import { Results, Summary } from "./LeagueView";
 import { FormatPicker, StartingCourts } from "./Formats";
 import { Access } from "./Access";
 import Court from "./Court";
-function Ranking({ players, show }) {
+function Ranking({ players }) {
   const rows = ranking(players);
   if (!rows.length)
     return (
@@ -73,18 +82,21 @@ function Ranking({ players, show }) {
                 <span className={"place pos" + place}>{place}</span>
               </td>
               <th scope="row">
-                <button onClick={() => show(player)}>
+                <a href={playerPath(player.id)}>
                   <Avatar p={player} i={players.indexOf(player)} />
                   <span>
                     {player.name}{" "}
                     {player.featured.map((k) => (
                       <span key={k} title={awards[k][1]}>
-                        {awards[k][0]}
+                        <AwardCup
+                          level={awardLevel(k, player.badges[k])}
+                          award={k}
+                        />
                       </span>
                     ))}
                     <small>{division(player.elo).label}</small>
                   </span>
-                </button>
+                </a>
               </th>
               <td>
                 <b>{player.points}</b>
@@ -366,7 +378,7 @@ function Header({ tab = 0, navigate, children, loading = false }) {
   );
 }
 
-function InitialScreen({ error }) {
+function InitialScreen({ error, profileId }) {
   return (
     <>
       <Header loading />
@@ -381,7 +393,9 @@ function InitialScreen({ error }) {
         ) : (
           <>
             <div className="heading">
-              <h1 role="status">Cargando turnos…</h1>
+              <h1 role="status">
+                {profileId ? "Cargando perfil…" : "Cargando turnos…"}
+              </h1>
             </div>
             <div aria-hidden="true" className="loadingTurn">
               <article className="hero">
@@ -411,9 +425,9 @@ function InitialScreen({ error }) {
   );
 }
 
-export default function Home() {
+export default function Home({ profileId }) {
   const [data, set] = useState(null),
-    [tab, T] = useState(0),
+    [tab, T] = useState(profileId ? -1 : 0),
     [selected, S] = useState(""),
     [modal, M] = useState(""),
     [target, P] = useState(""),
@@ -515,7 +529,12 @@ export default function Home() {
         E("No se pudo conectar. Intenta actualizar la página.");
       }
     };
-    S(new URLSearchParams(location.search).get("turno") || "");
+    const query = new URLSearchParams(location.search);
+    S(query.get("turno") || "");
+    const view = ["turnos", "jugadores", "historial", "ranking"].indexOf(
+      query.get("vista"),
+    );
+    if (!profileId && view > 0) T(view);
     const checkLink = () =>
       read(new URLSearchParams(location.hash.slice(1)).get("reclamar"));
     checkLink();
@@ -533,12 +552,13 @@ export default function Home() {
       window.removeEventListener("hashchange", checkLink);
     };
   }, []);
-  if (!data) return <InitialScreen error={error} />;
+  if (!data) return <InitialScreen error={error} profileId={profileId} />;
   const { events, players, user } = data,
     admin = user === "admin",
     find = (id) => players.find((p) => p.id === id),
     me = find(user),
     p = find(target);
+  const viewed = find(profileId);
   const active = events.filter((e) => !closed(e, now)),
     past = events.filter((e) => closed(e, now)).reverse();
   const event = selected ? events.find((e) => e.id === selected) : active[0];
@@ -599,6 +619,7 @@ export default function Home() {
       pending.current++;
       updateData(next);
       open();
+      if (profileId && action === "logout") location.assign("/");
       if (action === "connectGoogle" || action === "logout")
         sessionStorage.removeItem("padelInvite");
       if ((action === "register" && fields.code) || action === "connectGoogle")
@@ -695,8 +716,19 @@ export default function Home() {
   return (
     <>
       <Header
-        tab={tab}
+        tab={profileId ? -1 : tab}
         navigate={(i) => {
+          if (profileId) {
+            location.assign(
+              i
+                ? "/?vista=" +
+                    ["turnos", "jugadores", "historial", "ranking"][i]
+                : "/",
+            );
+            return;
+          }
+          if (location.search.includes("vista="))
+            history.replaceState(history.state, "", "/");
           if (i) T(i);
           else select();
           window.scrollTo(0, 0);
@@ -705,16 +737,18 @@ export default function Home() {
         <button
           className="outline account"
           onClick={() =>
-            open(
-              data.googleProfile
-                ? "google"
-                : admin
-                  ? "admin"
-                  : me
-                    ? "profile"
-                    : "login",
-              me,
-            )
+            me && !data.googleProfile && !admin && me !== viewed
+              ? location.assign(playerPath(me.id))
+              : open(
+                  data.googleProfile
+                    ? "google"
+                    : admin
+                      ? "admin"
+                      : me
+                        ? "profile"
+                        : "login",
+                  me,
+                )
           }
         >
           <UserRound />
@@ -726,43 +760,85 @@ export default function Home() {
         </button>
       </Header>
       <main className="wrap">
-        <div className="heading">
-          <h1>
-            {tab === 3
-              ? "Ranking"
-              : tab === 1
-                ? "Jugadores"
-                : tab === 2
-                  ? "Historial"
-                  : event?.cancelled
-                    ? "Turno cancelado"
-                    : ended
-                      ? "Turno finalizado"
-                      : event && event !== active[0]
-                        ? "Detalle del turno"
-                        : "Próximo turno"}
-          </h1>
-          {tab === 0 && (
-            <div className="actions">
-              {admin && (
-                <button className="primary" onClick={() => open("create")}>
-                  <CalendarPlus />
-                  Nuevo turno
-                </button>
+        {profileId &&
+          (viewed ? (
+            <PlayerView
+              key={viewed.id}
+              p={viewed}
+              find={find}
+              place={ranking(players).find((x) => x.player === viewed)?.place}
+              save={
+                me === viewed ? (keys) => send("featureBadges", { keys }) : null
+              }
+              busy={busy}
+            >
+              {!modal && error && <p role="alert">{error}</p>}
+              {(admin || me === viewed || !viewed.account) && (
+                <div className="profileActions">
+                  {(admin || me === viewed) && (
+                    <button
+                      className="outline"
+                      onClick={() => open("profile", viewed)}
+                    >
+                      {admin ? "Administrar perfil" : "Mi cuenta"}
+                    </button>
+                  )}
+                  {!admin && me !== viewed && !viewed.account && (
+                    <button
+                      className="outline"
+                      onClick={() => open("claim", viewed)}
+                    >
+                      Reclamar este perfil
+                    </button>
+                  )}
+                </div>
               )}
-              {event && (
-                <button className="outline" onClick={() => open("share")}>
-                  <Share2 />
-                  Compartir
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-        {!modal && error && <p role="alert">{error}</p>}
-        {tab === 3 && (
-          <Ranking players={players} show={(p) => open("profile", p)} />
+            </PlayerView>
+          ) : (
+            <section className="empty">
+              <h1>Perfil no disponible</h1>
+              <a className="outline" href="/?vista=jugadores">
+                Ver jugadores
+              </a>
+            </section>
+          ))}
+        {!profileId && (
+          <div className="heading">
+            <h1>
+              {tab === 3
+                ? "Ranking"
+                : tab === 1
+                  ? "Jugadores"
+                  : tab === 2
+                    ? "Historial"
+                    : event?.cancelled
+                      ? "Turno cancelado"
+                      : ended
+                        ? "Turno finalizado"
+                        : event && event !== active[0]
+                          ? "Detalle del turno"
+                          : "Próximo turno"}
+            </h1>
+            {tab === 0 && (
+              <div className="actions">
+                {admin && (
+                  <button className="primary" onClick={() => open("create")}>
+                    <CalendarPlus />
+                    Nuevo turno
+                  </button>
+                )}
+                {event && (
+                  <button className="outline" onClick={() => open("share")}>
+                    <Share2 />
+                    Compartir
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
         )}
+        {!profileId && !modal && error && <p role="alert">{error}</p>}
+        {tab === 3 && <Ranking players={players} />}
         {tab === 2 && (
           <section>
             {past.length ? list(past) : "Todavía no hay partidos finalizados."}
@@ -773,11 +849,7 @@ export default function Home() {
             {players.length ? (
               <div className="grid">
                 {players.map((x, i) => (
-                  <button
-                    key={x.id}
-                    className="row"
-                    onClick={() => open("profile", x)}
-                  >
+                  <a key={x.id} className="row" href={playerPath(x.id)}>
                     <Avatar p={x} i={i} />
                     <span>
                       {x.name}
@@ -787,7 +859,7 @@ export default function Home() {
                       </small>
                     </span>
                     <ChevronRight />
-                  </button>
+                  </a>
                 ))}
               </div>
             ) : (
@@ -912,7 +984,7 @@ export default function Home() {
                       const x = find(event.ids[i]);
                       return x ? (
                         <div key={i} className="row">
-                          <button onClick={() => open("profile", x)}>
+                          <a href={playerPath(x.id)}>
                             <Avatar p={x} i={players.indexOf(x)} />
                             <span>
                               {x.name}
@@ -924,7 +996,7 @@ export default function Home() {
                                   " · En revisión"}
                               </small>
                             </span>
-                          </button>
+                          </a>
                           {admin && !ended && !event.pairs && (
                             <button
                               aria-label={"Quitar a " + x.name}
@@ -1103,7 +1175,8 @@ export default function Home() {
                       {!full && (
                         <small>
                           Falta{total - count === 1 ? "" : "n"} {total - count}{" "}
-                          jugador{total - count === 1 ? "" : "es"} para sortear.
+                          jugador
+                          {total - count === 1 ? "" : "es"} para sortear.
                         </small>
                       )}
                     </>
@@ -1465,14 +1538,6 @@ export default function Home() {
                 {p.side} · {p.won} ganados
                 {!p.unknown && " · " + p.lost + " perdidos"}
               </p>
-              <ProfileLeague
-                p={p}
-                find={find}
-                busy={busy}
-                save={
-                  me === p ? (keys) => send("featureBadges", { keys }) : null
-                }
-              />
               {(me === p || admin) && (
                 <form onSubmit={form("edit")}>
                   <Fields p={p} />
@@ -1486,11 +1551,6 @@ export default function Home() {
                   onClick={() => send("invite", { player: p.id })}
                 >
                   Generar enlace de invitación
-                </button>
-              )}
-              {!admin && me !== p && !p.account && (
-                <button className="primary" onClick={() => open("claim", p)}>
-                  Reclamar este perfil
                 </button>
               )}
               {me === p && !p.account && (
@@ -1590,9 +1650,9 @@ export default function Home() {
                 {p.name} · {p.won} ganados
                 {!p.unknown && " · " + p.lost + " perdidos"}
               </p>
-              <button className="primary" onClick={() => open("profile", p)}>
+              <a className="primary" href={playerPath(p.id)}>
                 Ver mi perfil
-              </button>
+              </a>
             </>
           )}
           {["register", "login", "claim"].includes(modal) && (

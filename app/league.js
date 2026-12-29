@@ -224,6 +224,9 @@ export function league(players, events, today = localDay()) {
         elo: p.elo,
         delta: r.delta,
         badges: r.badges,
+        levels: Object.fromEntries(
+          r.badges.map((k) => [k, awardLevel(k, p.badges[k])]),
+        ),
         promotion: after.index > before.index ? after.label : null,
       };
     });
@@ -249,4 +252,21 @@ export function league(players, events, today = localDay()) {
       },
     ),
   };
+}
+
+export const tiers = [
+  { name: "Bronce", min: 1 },
+  { name: "Plata", min: 3 },
+  { name: "Oro", min: 5 },
+  { name: "Platino", min: 8 },
+  { name: "Diamante", min: 10 },
+];
+export function awardLevel(key, count = 0) {
+  if (key === "legend" && count) return tiers.length - 1;
+  return tiers.findLastIndex((t) => count >= t.min);
+}
+
+export const signed = (n) => (n > 0 ? "+" + n : String(n));
+export function playerPath(id) {
+  return "/jugador/" + encodeURIComponent(id);
 }

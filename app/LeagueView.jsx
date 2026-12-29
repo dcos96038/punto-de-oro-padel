@@ -1,112 +1,9 @@
 import { useState } from "react";
-import { awards, division, league, totals } from "./league";
+import { AwardCup } from "./AwardCup";
+import { awards, league, totals, signed, playerPath, tiers } from "./league";
 import { dateLabel, formatOf, schedule } from "./turns";
 
-export const signed = (n) => (n > 0 ? "+" + n : String(n));
-function tier(count) {
-  return count >= 10
-    ? "Diamante"
-    : count >= 5
-      ? "Oro"
-      : count >= 3
-        ? "Plata"
-        : "Bronce";
-}
 const badgeName = (k) => awards[k].slice(0, 2).join(" ");
-export function ProfileLeague({ p, find, save, busy }) {
-  const [selected, setSelected] = useState(p.featured);
-  const level = division(p.elo);
-  return (
-    <>
-      <div className="levelCard">
-        <small>
-          {level.label} · {p.turns} turnos
-        </small>
-        <strong>{p.points} puntos</strong>
-        <small>
-          {p.elo} Elo · +{p.bonus} por constancia
-        </small>
-        {p.turns > 0 && <small>Último turno · {signed(p.delta)} Elo</small>}
-        {level.next && (
-          <>
-            <progress
-              value={level.progress}
-              max="100"
-              aria-label="Progreso de división"
-            />
-            <small>
-              A {level.remaining} Elo de {level.next}
-            </small>
-          </>
-        )}
-      </div>
-      {p.best && (
-        <div>
-          <b>Mejor compañero</b>
-          <small>
-            {find(p.best[0]).name} · {p.best[1]} victorias juntos
-          </small>
-        </div>
-      )}
-      <div>
-        <h3>Vitrina de insignias</h3>
-        {save && <small>Elige hasta tres para mostrar en el ranking.</small>}
-        {Object.keys(awards).map((k) => {
-          const count = p.badges[k];
-          const active = selected.includes(k);
-          const target = { fire: 5, beast: 8, legend: 100 }[k];
-          const body = (
-            <>
-              <span aria-hidden="true">{awards[k][0]}</span>
-              <span>
-                {awards[k][1]} {count ? "×" + count : ""}
-                {count && k !== "legend" && (
-                  <span className="tier"> · {tier(count)}</span>
-                )}
-                <small>
-                  {awards[k][2]}{" "}
-                  {!count && target
-                    ? (k === "legend" ? p.won : p.peak) + "/" + target
-                    : ""}
-                </small>
-              </span>
-            </>
-          );
-          return count && save ? (
-            <button
-              type="button"
-              key={k}
-              className="medal"
-              aria-pressed={active}
-              disabled={!active && selected.length >= 3}
-              onClick={() =>
-                setSelected(
-                  active ? selected.filter((x) => x !== k) : [...selected, k],
-                )
-              }
-            >
-              {body}
-            </button>
-          ) : (
-            <div key={k} className={"medal " + (count ? "" : "locked")}>
-              {body}
-            </div>
-          );
-        })}
-      </div>
-      {save && (
-        <button
-          className="outline"
-          disabled={busy}
-          onClick={() => save(selected)}
-        >
-          Guardar insignias
-        </button>
-      )}
-    </>
-  );
-}
-
 export function Summary({ rows, event, find, link }) {
   const best = Math.max(...rows.map((r) => r.delta));
   const top = rows.filter((r) => r.delta === best).map((r) => find(r.id).name);
@@ -152,10 +49,20 @@ export function Summary({ rows, event, find, link }) {
         .map((r) => (
           <div className="scoreRow" key={r.id}>
             <span>
-              {find(r.id).name}
+              {link ? (
+                <a href={playerPath(r.id)}>{find(r.id).name}</a>
+              ) : (
+                find(r.id).name
+              )}
               <small>
-                {r.won} PG · {r.elo} Elo {r.badges.map(badgeName).join(" · ")}
+                {r.won} PG · {r.elo} Elo
               </small>
+              {r.badges.map((k) => (
+                <small className="earnedCup" key={k}>
+                  <AwardCup level={r.levels[k]} award={k} />
+                  {awards[k][1]} · {tiers[r.levels[k]].name}
+                </small>
+              ))}
             </span>
             <b className={r.delta < 0 ? "danger" : ""}>{signed(r.delta)}</b>
           </div>

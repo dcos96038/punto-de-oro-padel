@@ -51,6 +51,8 @@ try {
     page.setDefaultTimeout(7000);
     const click = (name) =>
       page.getByRole("button", { name, exact: true }).click();
+    const navigate = (name) =>
+      page.getByRole("link", { name, exact: true }).click();
     const fill = (name, value) =>
       page.locator('dialog [name="' + name + '"]').fill(value);
     const visible = (text) =>
@@ -84,18 +86,20 @@ try {
     const origin = "http://localhost:3134";
     const loadingPage = await browser.newPage({ reducedMotion: "reduce" });
     loadingPage.setDefaultTimeout(7000);
-    const { players } = await (await page.request.get(origin + "/api")).json();
+    const {
+      players,
+      events: [demo],
+    } = await (await page.request.get(origin + "/api")).json();
     for (const width of [375, 1350]) {
       await loadingPage.setViewportSize({ width, height: 812 });
-      for (const [view, selector] of [
-        ["turnos", ".hero"],
-        ["jugadores", ".grid .row"],
-        ["historial", ".eventRow"],
-        ["ranking", ".ranking table"],
-        ["perfil", ".playerPanel"],
+      for (const [path, view, selector] of [
+        ["/", "turnos", ".hero"],
+        ["/turno/" + demo.id, "turnos", ".hero"],
+        ["/jugadores", "jugadores", ".grid .row"],
+        ["/historial", "historial", ".eventRow"],
+        ["/ranking", "ranking", ".ranking table"],
+        ["/jugador/" + players[0].id, "perfil", ".playerPanel"],
       ]) {
-        const path =
-          view === "perfil" ? "/jugador/" + players[0].id : "/?vista=" + view;
         const blocked = Promise.withResolvers();
         await loadingPage.route("**/api", (route) => blocked.resolve(route), {
           times: 1,
@@ -128,14 +132,48 @@ try {
           .waitFor({ state: "detached" });
       }
     }
+    await loadingPage.goto(origin + "/?vista=jugadores");
+    await loadingPage
+      .getByRole("heading", { name: "Jugadores", exact: true })
+      .waitFor();
+    assert.equal(loadingPage.url(), origin + "/jugadores");
+    const reads = [];
+    loadingPage.on("request", (req) => {
+      if (req.url() === origin + "/api") reads.push(req.url());
+    });
+    for (const tab of ["Historial", "Ranking"]) {
+      await loadingPage.getByRole("link", { name: tab, exact: true }).click();
+      await loadingPage
+        .getByRole("heading", { name: tab, exact: true })
+        .waitFor();
+      assert.equal(loadingPage.url(), origin + "/" + tab.toLowerCase());
+    }
+    await loadingPage.goBack();
+    await loadingPage
+      .getByRole("heading", { name: "Historial", exact: true })
+      .waitFor();
+    await loadingPage.goForward();
+    await loadingPage
+      .getByRole("heading", { name: "Ranking", exact: true })
+      .waitFor();
+    assert.equal(reads.length, 0);
+    await loadingPage.reload();
+    await loadingPage
+      .getByRole("heading", { name: "Ranking", exact: true })
+      .waitFor();
     await loadingPage.close();
-    const demo = (await (await page.request.get(origin + "/api")).json())
-      .events[0];
     for (const id of [demo.id, "invalid"]) {
       const response = await page.request.get(origin + "/?turno=" + id, {
         headers: { "User-Agent": "WhatsApp/2.24.1" },
       });
+      assert.equal(response.url(), origin + "/turno/" + id);
       const head = (await response.text()).split("</head>")[0];
+      if (id === demo.id)
+        assert.ok(
+          head.includes(
+            'property="og:url" content="' + origin + "/turno/" + id + '"',
+          ),
+        );
       const imageUrl = head.match(/property="og:image" content="([^"]+)"/)?.[1];
       assert.equal(
         imageUrl,
@@ -255,7 +293,7 @@ try {
           p.lost === before.players[i].won && p.won === before.players[i].lost,
       ),
     );
-    await click("Ranking");
+    await navigate("Ranking");
     await visible("100%").catch(() =>
       page.getByText("100%", { exact: true }).first().waitFor(),
     );
@@ -263,7 +301,7 @@ try {
     assert.ok(
       await page.evaluate(() => document.body.scrollWidth <= innerWidth),
     );
-    await click("Turnos");
+    await navigate("Turnos");
     await click("Nuevo turno");
     await click("Hoy");
     const date = page.locator("[name=date]");
@@ -313,7 +351,7 @@ try {
         data: { action: "invite", player },
       })
     ).json();
-    await click("Jugadores");
+    await navigate("Jugadores");
     await page.getByRole("link", { name: /Otro Jugador/ }).click();
     await click("Administrar perfil");
     await click("Generar enlace de invitación");
@@ -383,7 +421,7 @@ try {
       400,
     );
     await click("Cerrar");
-    await click("Turnos");
+    await navigate("Turnos");
     console.log(
       "WhatsApp invitation, replacement, profile identity, stats and single use verified",
     );
@@ -480,6 +518,7 @@ try {
       "7",
       "4",
     ]);
+    assert.equal(page.url(), origin + "/turno/" + rotation);
     assert.equal(await page.locator(".prizeGroup").count(), 2);
     assert.ok(
       await page
@@ -500,7 +539,7 @@ try {
         sharedReport.includes("5 victorias") &&
         sharedReport.endsWith(page.url()),
     );
-    await click("Historial");
+    await navigate("Historial");
     await page
       .locator(".eventRow")
       .filter({ hasText: "Rotation Club" })
@@ -634,7 +673,7 @@ try {
       final.players.reduce((sum, p) => sum + p.lost, 0),
       4,
     );
-    await click("Ranking");
+    await navigate("Ranking");
     await page
       .locator(".ranking a")
       .filter({ hasText: first.name })

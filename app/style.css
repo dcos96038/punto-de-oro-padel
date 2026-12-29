@@ -67,7 +67,7 @@ summary:focus-visible {
   .vacant:enabled:hover,
   .eventRow:hover,
   a.row:hover,
-  nav button:not([aria-current]):hover {
+  nav a:not([aria-current]):hover {
     background: #f1efdf;
   }
   button.primary:enabled:hover {
@@ -136,7 +136,7 @@ nav {
   border: 1px solid var(--line);
   border-radius: 32px;
 }
-nav button {
+nav a {
   color: var(--muted);
   padding: 11px 16px;
   border-radius: 30px;
@@ -605,7 +605,7 @@ select {
     border-radius: 24px;
     box-shadow: 0 4px 20px #101a3326;
   }
-  nav button {
+  nav a {
     border-radius: 20px;
   }
   html {
@@ -815,7 +815,7 @@ select {
   color: #844119;
 }
 @media (max-width: 960px) {
-  nav button {
+  nav a {
     padding: 9px 6px;
     gap: 5px;
     font-size: 13px;
@@ -825,7 +825,7 @@ select {
   }
 }
 @media (max-width: 800px) {
-  nav button {
+  nav a {
     padding: 9px 2px;
     flex-direction: column;
     flex: 1;

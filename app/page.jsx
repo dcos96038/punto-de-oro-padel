@@ -1,45 +1,21 @@
+import { redirect } from "next/navigation";
 import Home from "./Home";
-import { preview } from "./preview";
+import { tabs, turnPath } from "./routes";
+import { turnMetadata } from "./turnMetadata";
 
-export async function generateMetadata({ searchParams }) {
-  const { id, title, description } = await preview((await searchParams).turno);
-  const origin =
-    process.env.BETTER_AUTH_URL ||
-    (process.env.VERCEL_URL
-      ? "https://" + process.env.VERCEL_URL
-      : "http://localhost:3000");
-  const query = id ? "?turno=" + id : "";
-  const image = new URL("/og" + query, origin).href;
-  return {
-    title,
-    description,
-    openGraph: {
-      title,
-      description,
-      type: "website",
-      locale: "es_AR",
-      siteName: "Punto de Oro",
-      url: new URL("/" + query, origin).href,
-      images: [
-        {
-          url: image,
-          width: 1200,
-          height: 630,
-          type: "image/png",
-          alt: title + " · " + description,
-        },
-      ],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-      images: [image],
-    },
-  };
+export function generateMetadata() {
+  return turnMetadata();
 }
 
 export default async function Page({ searchParams }) {
-  const { vista } = await searchParams;
-  return <Home initialView={Array.isArray(vista) ? vista[0] : vista} />;
+  const { vista, turno, acceso } = await searchParams;
+  const view = Array.isArray(vista) ? vista[0] : vista;
+  const id = Array.isArray(turno) ? turno[0] : turno;
+  const tab = tabs.find((item) => item.view === view);
+  const hasTurn = id && id !== "." && id !== "..";
+  const destination =
+    hasTurn && (!tab || tab.view === "turnos") ? turnPath(id) : tab?.href;
+  if (destination)
+    redirect(destination + (acceso === "error" ? "?acceso=error" : ""));
+  return <Home />;
 }

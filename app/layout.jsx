@@ -1,3 +1,4 @@
+import { ClubProvider } from "./ClubProvider";
 import "@fontsource/anton/latin-400.css";
 import "@fontsource-variable/manrope";
 import "./style.css";
@@ -8,7 +9,9 @@ export const metadata = {
 export default function Layout({ children }) {
   return (
     <html lang="es">
-      <body>{children}</body>
+      <body>
+        <ClubProvider>{children}</ClubProvider>
+      </body>
     </html>
   );
 }

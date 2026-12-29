@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import { Copy, Check, Share2 } from "lucide-react";
 import {
@@ -101,7 +102,7 @@ export function PlayerView({ p, find, place, save, busy, children }) {
           {p.best && (
             <p>
               Mejor compañero ·{" "}
-              <a href={playerPath(p.best[0])}>{find(p.best[0]).name}</a> ·{" "}
+              <Link href={playerPath(p.best[0])}>{find(p.best[0]).name}</Link> ·{" "}
               {p.best[1]} victorias juntos
             </p>
           )}

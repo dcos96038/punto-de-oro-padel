@@ -33,7 +33,6 @@ import {
   timeRange,
   drawHistory,
   defaultDuration,
-  endTime,
 } from "./turns";
 import {
   awards,
@@ -49,9 +48,12 @@ import { Results, TurnSummary, reportFor } from "./LeagueView";
 import { FormatPicker, StartingCourts } from "./Formats";
 import { Access } from "./Access";
 import Court from "./Court";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { tabs, turnPath } from "./routes";
+import { useClub } from "./ClubProvider";
 import LoadingView from "./LoadingView";
 
-const views = ["turnos", "jugadores", "historial", "ranking"];
 function Ranking({ players }) {
   const rows = ranking(players);
   if (!rows.length)
@@ -85,7 +87,7 @@ function Ranking({ players }) {
                 <span className={"place pos" + place}>{place}</span>
               </td>
               <th scope="row">
-                <a href={playerPath(player.id)}>
+                <Link href={playerPath(player.id)}>
                   <Avatar p={player} i={players.indexOf(player)} />
                   <span>
                     {player.name}{" "}
@@ -99,7 +101,7 @@ function Ranking({ players }) {
                     ))}
                     <small>{division(player.elo).label}</small>
                   </span>
-                </a>
+                </Link>
               </th>
               <td>
                 <b>{player.points}</b>
@@ -344,11 +346,18 @@ function Modal({ close, children }) {
     </dialog>
   );
 }
-function Header({ tab = 0, navigate, children, loading = false }) {
+const tabIcons = {
+  turnos: CalendarDays,
+  jugadores: Users,
+  historial: History,
+  ranking: Trophy,
+};
+
+function Header({ view, children, loading = false }) {
   return (
     <header inert={loading}>
       <div className="wrap nav">
-        <button className="brand" onClick={() => navigate(0)}>
+        <Link className="brand" href="/">
           <svg width="37" height="37" viewBox="0 0 40 40">
             <rect width="40" height="40" rx="12" fill="#131d37" />
             <g transform="rotate(41 20 20)" fill="#e5f740">
@@ -362,18 +371,21 @@ function Header({ tab = 0, navigate, children, loading = false }) {
             </g>
           </svg>
           Punto de Oro
-        </button>
+        </Link>
         <nav>
-          {[CalendarDays, Users, History, Trophy].map((Icon, i) => (
-            <button
-              key={i}
-              aria-current={tab === i ? "page" : undefined}
-              onClick={() => navigate(i)}
-            >
-              <Icon />
-              {["Turnos", "Jugadores", "Historial", "Ranking"][i]}
-            </button>
-          ))}
+          {tabs.map(({ view: key, label, href }) => {
+            const Icon = tabIcons[key];
+            return (
+              <Link
+                key={key}
+                href={href}
+                aria-current={view === key ? "page" : undefined}
+              >
+                <Icon />
+                {label}
+              </Link>
+            );
+          })}
         </nav>
         {children ?? <span className="placeholder accountPlaceholder" />}
       </div>
@@ -381,10 +393,10 @@ function Header({ tab = 0, navigate, children, loading = false }) {
   );
 }
 
-function InitialScreen({ error, tab }) {
+function InitialScreen({ error, view }) {
   return (
     <>
-      <Header loading tab={tab} />
+      <Header loading view={view} />
       <main className="wrap">
         {error ? (
           <section className="empty">
@@ -394,50 +406,39 @@ function InitialScreen({ error, tab }) {
             </button>
           </section>
         ) : (
-          <LoadingView view={views[tab] ?? "perfil"} />
+          <LoadingView view={view} />
         )}
       </main>
     </>
   );
 }
 
-export default function Home({ profileId, initialView }) {
-  const [data, set] = useState(null),
-    [tab, T] = useState(
-      profileId ? -1 : Math.max(0, views.indexOf(initialView)),
-    ),
-    [selected, S] = useState(""),
-    [modal, M] = useState(""),
+export default function Home({
+  profileId,
+  turnId,
+  view = profileId ? "perfil" : "turnos",
+}) {
+  const router = useRouter();
+  const { data, now, updateData, pending, saving, refresh } = useClub();
+  const [pinnedTurn, pinTurn] = useState("");
+  const selected = turnId || pinnedTurn;
+  const [modal, M] = useState(""),
     [target, P] = useState(""),
     [error, E] = useState(""),
     [busy, B] = useState(false),
     [code, C] = useState(""),
     [copied, K] = useState(false),
     [mode, F] = useState("");
-  const [now, setNow] = useState(Date.now);
-  const revealReport = useRef(false);
+  const revealReport = useRef(Boolean(turnId));
   useEffect(() => {
-    if (!revealReport.current || modal) return;
+    if (!data || !revealReport.current || modal) return;
     revealReport.current = false;
-    document.getElementById("reportTitle")?.focus({ preventScroll: true });
-    window.scrollTo(0, 0);
-  }, [modal, data, selected, tab]);
-  function updateData(next) {
-    setNow(next.serverNow ?? Date.now());
-    set(next);
-  }
-  useEffect(() => {
-    if (!data) return;
-    const nextEnd = Math.min(
-      ...data.events.filter((e) => !closed(e, now)).map(endTime),
-    );
-    if (!Number.isFinite(nextEnd)) return;
-    const delay = Math.min(nextEnd - now, 2147483647);
-    const timer = setTimeout(() => setNow(now + delay), delay);
-    return () => clearTimeout(timer);
-  }, [data, now]);
-  const pending = useRef(0),
-    saving = useRef(false);
+    const title = document.getElementById("reportTitle");
+    if (title) {
+      title.focus({ preventScroll: true });
+      window.scrollTo(0, 0);
+    }
+  }, [modal, data, turnId]);
   function open(value = "", p) {
     pending.current++;
     if (
@@ -455,7 +456,7 @@ export default function Home({ profileId, initialView }) {
       ].includes(value) &&
       event
     )
-      S(event.id);
+      pinTurn(event.id);
     if (!["claim", "code", "google"].includes(value)) C("");
     M(value);
     P(p?.id);
@@ -514,26 +515,25 @@ export default function Home({ profileId, initialView }) {
         E("No se pudo conectar. Intenta actualizar la página.");
       }
     };
-    const query = new URLSearchParams(location.search);
-    S(query.get("turno") || "");
     const checkLink = () =>
       read(new URLSearchParams(location.hash.slice(1)).get("reclamar"));
-    checkLink();
+    if (!data || location.hash.includes("reclamar=")) checkLink();
     window.addEventListener("hashchange", checkLink);
-    const timer = setInterval(() => {
+    refresh.current = () => {
       if (
         !document.hidden &&
         !document.querySelector("dialog") &&
         !saving.current
       )
         checkLink();
-    }, 15000);
+    };
     return () => {
-      clearInterval(timer);
+      refresh.current = null;
+      pending.current++;
       window.removeEventListener("hashchange", checkLink);
     };
   }, []);
-  if (!data) return <InitialScreen error={error} tab={tab} />;
+  if (!data) return <InitialScreen error={error} view={view} />;
   const { events, players, user } = data,
     admin = user === "admin",
     find = (id) => players.find((p) => p.id === id),
@@ -575,12 +575,6 @@ export default function Home({ profileId, initialView }) {
       : [];
   const manual = total > 0 && fixed.length * 2 === total;
   const joinTurn = () => (me && !partners.length ? send("join") : open("join"));
-  function select(id = "", source = data) {
-    revealReport.current = Boolean(id && source.summaries[id]);
-    S(id);
-    history.replaceState(null, "", id ? "/?turno=" + id : "/");
-    T(0);
-  }
   async function send(action, fields = {}) {
     if (busy) return;
     saving.current = true;
@@ -609,15 +603,19 @@ export default function Home({ profileId, initialView }) {
           "claimed",
           next.players.find((x) => x.id === next.user),
         );
-      if (next.created) select(next.created);
+      if (next.created) router.push(turnPath(next.created));
       if (["finish", "totals"].includes(action)) {
-        select(event.id, next);
+        if (turnId) revealReport.current = true;
+        else router.push(turnPath(event.id));
       }
       if (next.code) {
         C(next.code);
         open("code", find(fields.player));
       }
-      if (["cancel", "clear"].includes(action)) select();
+      if (["cancel", "clear"].includes(action)) {
+        pinTurn("");
+        router.replace("/");
+      }
     } catch {
       E("No se pudo guardar. Revisa tu conexión.");
     } finally {
@@ -639,7 +637,7 @@ export default function Home({ profileId, initialView }) {
   };
   const names = (pair) => pair.map((id) => find(id).name).join(" + ");
   const inviteUrl = location.origin + "/#reclamar=" + code;
-  const link = event ? location.origin + "/?turno=" + event.id : "";
+  const link = event ? location.origin + turnPath(event.id) : "";
   const report =
     event && data.summaries[event.id]
       ? reportFor(event, data.summaries[event.id], find, link)
@@ -682,7 +680,7 @@ export default function Home({ profileId, initialView }) {
   );
   const list = (items) =>
     items.map((e) => (
-      <button className="eventRow" key={e.id} onClick={() => select(e.id)}>
+      <Link className="eventRow" key={e.id} href={turnPath(e.id)}>
         <CalendarDays />
         <span>
           {dateLabel(e.date)} · {timeRange(e)}
@@ -701,29 +699,16 @@ export default function Home({ profileId, initialView }) {
           </small>
         </span>
         <ChevronRight />
-      </button>
+      </Link>
     ));
   return (
     <>
-      <Header
-        tab={profileId ? -1 : tab}
-        navigate={(i) => {
-          if (profileId) {
-            location.assign(i ? "/?vista=" + views[i] : "/");
-            return;
-          }
-          if (location.search.includes("vista="))
-            history.replaceState(history.state, "", "/");
-          if (i) T(i);
-          else select();
-          window.scrollTo(0, 0);
-        }}
-      >
+      <Header view={view}>
         <button
           className="outline account"
           onClick={() =>
             me && !data.googleProfile && !admin && me !== viewed
-              ? location.assign(playerPath(me.id))
+              ? router.push(playerPath(me.id))
               : open(
                   data.googleProfile
                     ? "google"
@@ -782,19 +767,19 @@ export default function Home({ profileId, initialView }) {
           ) : (
             <section className="empty">
               <h1>Perfil no disponible</h1>
-              <a className="outline" href="/?vista=jugadores">
+              <Link className="outline" href="/jugadores">
                 Ver jugadores
-              </a>
+              </Link>
             </section>
           ))}
         {!profileId && (
           <div className="heading">
             <h1>
-              {tab === 3
+              {view === "ranking"
                 ? "Ranking"
-                : tab === 1
+                : view === "jugadores"
                   ? "Jugadores"
-                  : tab === 2
+                  : view === "historial"
                     ? "Historial"
                     : event?.cancelled
                       ? "Turno cancelado"
@@ -804,7 +789,7 @@ export default function Home({ profileId, initialView }) {
                           ? "Detalle del turno"
                           : "Próximo turno"}
             </h1>
-            {tab === 0 && (
+            {view === "turnos" && (
               <div className="actions">
                 {admin && (
                   <button className="primary" onClick={() => open("create")}>
@@ -823,18 +808,18 @@ export default function Home({ profileId, initialView }) {
           </div>
         )}
         {!profileId && !modal && error && <p role="alert">{error}</p>}
-        {tab === 3 && <Ranking players={players} />}
-        {tab === 2 && (
+        {view === "ranking" && <Ranking players={players} />}
+        {view === "historial" && (
           <section>
             {past.length ? list(past) : "Todavía no hay partidos finalizados."}
           </section>
         )}
-        {tab === 1 && (
+        {view === "jugadores" && (
           <section>
             {players.length ? (
               <div className="grid">
                 {players.map((x, i) => (
-                  <a key={x.id} className="row" href={playerPath(x.id)}>
+                  <Link key={x.id} className="row" href={playerPath(x.id)}>
                     <Avatar p={x} i={i} />
                     <span>
                       {x.name}
@@ -844,7 +829,7 @@ export default function Home({ profileId, initialView }) {
                       </small>
                     </span>
                     <ChevronRight />
-                  </a>
+                  </Link>
                 ))}
               </div>
             ) : (
@@ -852,7 +837,7 @@ export default function Home({ profileId, initialView }) {
             )}
           </section>
         )}
-        {tab === 0 &&
+        {view === "turnos" &&
           (!event ? (
             <section className="empty">
               <CalendarDays />
@@ -862,9 +847,9 @@ export default function Home({ profileId, initialView }) {
                   : "No hay turnos programados"}
               </h2>
               {selected && (
-                <button className="primary" onClick={() => select()}>
+                <Link className="primary" href="/">
                   Ver turnos
-                </button>
+                </Link>
               )}
               {!admin && (
                 <button className="outline" onClick={() => open("login")}>
@@ -974,7 +959,7 @@ export default function Home({ profileId, initialView }) {
                       const x = find(event.ids[i]);
                       return x ? (
                         <div key={i} className="row">
-                          <a href={playerPath(x.id)}>
+                          <Link href={playerPath(x.id)}>
                             <Avatar p={x} i={players.indexOf(x)} />
                             <span>
                               {x.name}
@@ -986,7 +971,7 @@ export default function Home({ profileId, initialView }) {
                                   " · En revisión"}
                               </small>
                             </span>
-                          </a>
+                          </Link>
                           {admin && !ended && !event.pairs && (
                             <button
                               aria-label={"Quitar a " + x.name}
@@ -1632,9 +1617,9 @@ export default function Home({ profileId, initialView }) {
                 {p.name} · {p.won} ganados
                 {!p.unknown && " · " + p.lost + " perdidos"}
               </p>
-              <a className="primary" href={playerPath(p.id)}>
+              <Link className="primary" href={playerPath(p.id)}>
                 Ver mi perfil
-              </a>
+              </Link>
             </>
           )}
           {["register", "login", "claim"].includes(modal) && (

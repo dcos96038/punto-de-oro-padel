@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { useState } from "react";
 import { Trophy, Share2, TrendingUp } from "lucide-react";
 import { AwardCup } from "./AwardCup";
@@ -105,7 +106,7 @@ export function TurnSummary({ report, event, find }) {
               <div>
                 {team.map((r) => (
                   <div className="memberResult" key={r.id}>
-                    <a href={playerPath(r.id)}>{find(r.id).name}</a>
+                    <Link href={playerPath(r.id)}>{find(r.id).name}</Link>
                     <small>
                       {r.elo} Elo{" "}
                       <b className={r.delta < 0 ? "danger" : ""}>

@@ -58,6 +58,29 @@ try {
     page.on("pageerror", (e) => console.error(e));
     await page.goto("http://localhost:3134");
     await visible("Me anoto");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const { promise: blockedRequest, resolve: holdRequest } =
+      Promise.withResolvers();
+    await page.route("**/api", (route) => holdRequest(route), { times: 1 });
+    await page.reload();
+    const request = await blockedRequest;
+    await page.getByRole("status").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const court = page.locator(".hero");
+    const loadingBox = await court.boundingBox();
+    assert.ok(loadingBox);
+    assert.equal(
+      await court.evaluate((el) => el.getAnimations({ subtree: true }).length),
+      0,
+    );
+    await request.abort();
+    await page.getByRole("alert").waitFor();
+    await click("Reintentar");
+    await visible("Me anoto");
+    const loadedBox = await court.boundingBox();
+    assert.ok(Math.abs(loadingBox.y - loadedBox.y) < 2);
+    assert.ok(Math.abs(loadingBox.height - loadedBox.height) < 2);
+    await page.emulateMedia({ reducedMotion: "no-preference" });
     const origin = "http://localhost:3134";
     const demo = (await (await page.request.get(origin + "/api")).json())
       .events[0];

@@ -958,3 +958,65 @@ select {
 .access .text {
   font-size: 13px;
 }
+
+.placeholder {
+  display: block;
+  width: 50%;
+  height: 18px;
+  border-radius: 12px;
+  background: var(--line);
+}
+.accountPlaceholder {
+  width: min(32vw, 156px);
+  height: 40px;
+  border-radius: 24px;
+}
+.loadingTurn .details,
+.loadingTurn section {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.loadingTurn section {
+  gap: 28px;
+}
+.loadingTurn .details {
+  height: calc(314px + clamp(42px, 6vw, 74px) * 1.2);
+}
+.loadingTurn .details .placeholder {
+  background: #ffffff47;
+}
+.loadingTurn .placeholder:nth-child(3) {
+  width: 75%;
+}
+.loadingTurn .details .timePlaceholder {
+  height: clamp(42px, 6vw, 74px);
+  width: 70%;
+  background: #e5f74099;
+}
+.loadingTurn .details .actionPlaceholder {
+  width: 42%;
+  max-width: 165px;
+  height: 46px;
+  border-radius: 30px;
+  background: #ff987b;
+}
+@media (max-width: 800px) {
+  .loadingTurn .details {
+    height: calc(270px + clamp(30px, 9.4vw, 48px) * 1.2);
+  }
+  .loadingTurn .details .timePlaceholder {
+    width: 65%;
+    height: clamp(30px, 9.4vw, 48px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .loadingTurn .placeholder {
+    animation: loadingPulse 1s ease-in-out 300ms infinite alternate;
+  }
+}
+@keyframes loadingPulse {
+  to {
+    opacity: 0.55;
+  }
+}

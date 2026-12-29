@@ -305,6 +305,88 @@ function Modal({ close, children }) {
     </dialog>
   );
 }
+function Header({ tab = 0, navigate, children, loading = false }) {
+  return (
+    <header inert={loading}>
+      <div className="wrap nav">
+        <button className="brand" onClick={() => navigate(0)}>
+          <svg width="37" height="37" viewBox="0 0 40 40">
+            <rect width="40" height="40" rx="12" fill="#131d37" />
+            <g transform="rotate(41 20 20)" fill="#e5f740">
+              <circle cx="20" cy="20" r="13" />
+              <path
+                d="M10 10Q23 20 10 30M30 10Q17 20 30 30"
+                fill="none"
+                stroke="#131d37"
+                strokeWidth="2.5"
+              />
+            </g>
+          </svg>
+          Punto de Oro
+        </button>
+        <nav>
+          {[CalendarDays, Users, History, Trophy].map((Icon, i) => (
+            <button
+              key={i}
+              aria-current={tab === i ? "page" : undefined}
+              onClick={() => navigate(i)}
+            >
+              <Icon />
+              {["Turnos", "Jugadores", "Historial", "Ranking"][i]}
+            </button>
+          ))}
+        </nav>
+        {children ?? <span className="placeholder accountPlaceholder" />}
+      </div>
+    </header>
+  );
+}
+
+function InitialScreen({ error }) {
+  return (
+    <>
+      <Header loading />
+      <main className="wrap">
+        {error ? (
+          <section className="empty">
+            <h2 role="alert">{error}</h2>
+            <button className="primary" onClick={() => location.reload()}>
+              Reintentar
+            </button>
+          </section>
+        ) : (
+          <>
+            <div className="heading">
+              <h1 role="status">Cargando turnos…</h1>
+            </div>
+            <div aria-hidden="true" className="loadingTurn">
+              <article className="hero">
+                <Court />
+                <div className="details">
+                  <span className="placeholder" />
+                  <span className="placeholder timePlaceholder" />
+                  <span className="placeholder" />
+                  <span className="placeholder" />
+                  <span className="placeholder actionPlaceholder" />
+                </div>
+              </article>
+              <div className="columns">
+                {[0, 1].map((i) => (
+                  <section key={i}>
+                    <span className="placeholder" />
+                    <span className="placeholder" />
+                    <span className="placeholder" />
+                  </section>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+    </>
+  );
+}
+
 export default function Home() {
   const [data, set] = useState(null),
     [tab, T] = useState(0),
@@ -429,7 +511,7 @@ export default function Home() {
       window.removeEventListener("hashchange", checkLink);
     };
   }, []);
-  if (!data) return <main>{error || "Cargando turnos…"}</main>;
+  if (!data) return <InitialScreen error={error} />;
   const { events, players, user } = data,
     admin = user === "admin",
     find = (id) => players.find((p) => p.id === id),
@@ -579,63 +661,37 @@ export default function Home() {
     ));
   return (
     <>
-      <header>
-        <div className="wrap nav">
-          <button className="brand" onClick={() => select()}>
-            <svg width="37" height="37" viewBox="0 0 40 40">
-              <rect width="40" height="40" rx="12" fill="#131d37" />
-              <g transform="rotate(41 20 20)" fill="#e5f740">
-                <circle cx="20" cy="20" r="13" />
-                <path
-                  d="M10 10Q23 20 10 30M30 10Q17 20 30 30"
-                  fill="none"
-                  stroke="#131d37"
-                  strokeWidth="2.5"
-                />
-              </g>
-            </svg>
-            Punto de Oro
-          </button>
-          <nav>
-            {[CalendarDays, Users, History, Trophy].map((Icon, i) => (
-              <button
-                key={i}
-                aria-current={tab === i ? "page" : undefined}
-                onClick={() => {
-                  if (i) T(i);
-                  else select();
-                  window.scrollTo(0, 0);
-                }}
-              >
-                <Icon />
-                {["Turnos", "Jugadores", "Historial", "Ranking"][i]}
-              </button>
-            ))}
-          </nav>
-          <button
-            className="outline account"
-            onClick={() =>
-              open(
-                data.googleProfile
-                  ? "google"
-                  : admin
-                    ? "admin"
-                    : me
-                      ? "profile"
-                      : "login",
-                me,
-              )
-            }
-          >
-            <UserRound />
-            {admin
-              ? "Administrador"
-              : me
-                ? me.name.split(" ")[0]
-                : "Iniciar sesión"}
-          </button>
-        </div>
-      </header>
+      <Header
+        tab={tab}
+        navigate={(i) => {
+          if (i) T(i);
+          else select();
+          window.scrollTo(0, 0);
+        }}
+      >
+        <button
+          className="outline account"
+          onClick={() =>
+            open(
+              data.googleProfile
+                ? "google"
+                : admin
+                  ? "admin"
+                  : me
+                    ? "profile"
+                    : "login",
+              me,
+            )
+          }
+        >
+          <UserRound />
+          {admin
+            ? "Administrador"
+            : me
+              ? me.name.split(" ")[0]
+              : "Iniciar sesión"}
+        </button>
+      </Header>
       <main className="wrap">
         <div className="heading">
           <h1>
